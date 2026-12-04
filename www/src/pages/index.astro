@@ -182,6 +182,7 @@ import site from "@/site"
 <script>
 	document.querySelectorAll(".buy-button").forEach((button) => {
 		button.addEventListener("click", () => {
+			;(window as any).umami?.track("buy")
 			;(window as any).goatcounter?.count({
 				path: "/buy",
 			}) || console.warn("goatcounter not found")
@@ -189,6 +190,7 @@ import site from "@/site"
 	})
 	document.querySelectorAll(".github-button").forEach((button) => {
 		button.addEventListener("click", () => {
+			;(window as any).umami?.track("github")
 			;(window as any).goatcounter?.count({
 				path: "/github",
 			}) || console.warn("goatcounter not found")
