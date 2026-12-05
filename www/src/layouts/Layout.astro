@@ -63,7 +63,7 @@ const isProd = env === "production"
 		<meta charset="UTF-8" />
 		<meta name="description" content="Astro description" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		{isProd ? <><script data-goatcounter="/goat" async src="/count.js" is:inline /><script defer src="https://hello.notflix.us/hello.js" data-website-id="98df5f4a-2345-491d-8569-1e527ccb4975" is:inline></script></> : null}
+		{isProd ? <script defer src="https://hello.notflix.us/hello.js" data-website-id="98df5f4a-2345-491d-8569-1e527ccb4975" is:inline></script> : null}
 		<meta name="generator" content={Astro.generator} />
 		<meta name="theme-color" content="#000000" />
 	</head>
@@ -156,17 +156,6 @@ Or open an issue/PR at github.com/pablopunk/SwiftShift
 `,
 				"color:#18949c;font-size:1.5em"
 			)
-		</script>
-		<script>
-			type WindowWithGoatCounter = Window & {
-				goatcounter: { count: (data: { path: string }) => void }
-			}
-
-			document.addEventListener("astro:page-load", () => {
-				;(window as any as WindowWithGoatCounter).goatcounter?.count({
-					path: location.pathname + location.search + location.hash,
-				})
-			})
 		</script>
 	</body>
 </html>
