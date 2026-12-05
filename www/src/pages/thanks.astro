@@ -25,5 +25,5 @@ const latestReleaseZipUrl = "https://github.com/pablopunk/SwiftShift/releases/la
 <script>
 	const downloadLink = document.getElementById("download") as HTMLAnchorElement | null
 	if (downloadLink) window.location.href = downloadLink.href
-	;(window as any).goatcounter?.count({ path: "/thanks" })
+	;(window as any).umami?.track("thanks")
 </script>

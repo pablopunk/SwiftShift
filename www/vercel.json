@@ -8,14 +8,6 @@
   ],
   "rewrites": [
     {
-      "source": "/count.js",
-      "destination": "https://gc.zgo.at/count.js"
-    },
-    {
-      "source": "/goat",
-      "destination": "https://swiftshift.goatcounter.com/count"
-    },
-    {
       "source": "/github",
       "destination": "https://github.com/pablopunk/SwiftShift"
     }
