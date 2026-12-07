@@ -32,13 +32,30 @@ struct PreferenceToggle: View {
 }
 
 struct PreferencesView: View {
+  @AppStorage(PreferenceKey.isEnabled.rawValue) private var isEnabled = true
   @AppStorage(PreferenceKey.showMenuBarIcon.rawValue) private var showMenuBarIcon = true
   @AppStorage(PreferenceKey.focusOnApp.rawValue) private var focusOnApp = true
   @AppStorage(PreferenceKey.useQuadrants.rawValue) private var useQuadrants = false
   @AppStorage(PreferenceKey.snapToWindows.rawValue) private var snapToWindows = true
 
+  private var enabledBinding: Binding<Bool> {
+    Binding {
+      isEnabled
+    } set: { enabled in
+      isEnabled = enabled
+      ShortcutsManager.shared.setEnabled(enabled)
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      PreferenceToggle(
+        isOn: enabledBinding,
+        title: "Enable SwiftShift",
+        subtitle: "Temporarily stop all window shortcuts",
+        icon: "pause.circle"
+      )
+
       HStack(spacing: 8) {
         Image(systemName: "play.circle")
           .font(.system(size: 13))

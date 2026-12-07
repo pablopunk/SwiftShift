@@ -193,6 +193,9 @@ class ShortcutsManager {
   var hasActiveShortcut: Bool {
     activeShortcuts.values.contains(true)
   }
+  var isEnabled: Bool {
+    PreferencesManager.loadBool(for: .isEnabled, defaultValue: true)
+  }
 
   private init() {
     for type in ShortcutType.allCases {
@@ -299,20 +302,29 @@ class ShortcutsManager {
     }
   }
 
-  func cleanupAllShortcuts() {
-    for type in ShortcutType.allCases {
-      if activeShortcuts[type] == true {
-        let action = type == .move ? MouseAction.move : MouseAction.resize
-        MouseTracker.shared.stopTracking(for: action)
-        cleanupMouseSubscriptions(action: action)
-      }
+  func setEnabled(_ enabled: Bool) {
+    UserDefaults.standard.set(enabled, forKey: PreferenceKey.isEnabled.rawValue)
+    if !enabled {
+      stopAllShortcutTracking()
     }
+    updateGlobalShortcuts()
+    MouseChordActionManager.shared.updateSubscriptions()
+  }
+
+  func cleanupAllShortcuts() {
+    stopAllShortcutTracking()
     removeGlobalMonitors()
     removeAllActions()
+    unregisterForWorkspaceNotifications()
+  }
+
+  private func stopAllShortcutTracking() {
     for type in ShortcutType.allCases {
+      let action = type == .move ? MouseAction.move : MouseAction.resize
+      MouseTracker.shared.stopTracking(for: action)
+      cleanupMouseSubscriptions(action: action)
       activeShortcuts[type] = false
     }
-    unregisterForWorkspaceNotifications()
   }
 
   func save(_ userShortcut: UserShortcut) {
@@ -620,6 +632,8 @@ class ShortcutsManager {
   private func updateGlobalShortcuts() {
     clearActionsAndMonitors()
 
+    guard isEnabled else { return }
+
     for type in ShortcutType.allCases {
       if let userShortcut = load(for: type), userShortcut.keyboardEnabled, let keyboardShortcut = userShortcut.keyboardShortcut {
         let mouseAction = type == .move ? MouseAction.move : MouseAction.resize
@@ -864,6 +878,13 @@ class MouseChordActionManager {
   }
 
   func updateSubscriptions() {
+    guard ShortcutsManager.shared.isEnabled else {
+      cachedMouseOnlyAction = nil
+      stopChordAction(resetButtons: true)
+      unsubscribe()
+      return
+    }
+
     cachedMouseOnlyAction = configuredMouseOnlyAction()
 
     if cachedMouseOnlyAction != nil {
