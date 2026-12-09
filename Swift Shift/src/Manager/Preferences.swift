@@ -1,6 +1,7 @@
 import Foundation
 
 enum PreferenceKey: String {
+    case isEnabled = "isEnabled"
     case focusOnApp = "focusOnApp"
     case showMenuBarIcon = "showMenuBarIcon"
     case useQuadrants = "useQuadrants"
