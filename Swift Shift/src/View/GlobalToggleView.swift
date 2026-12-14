@@ -1,42 +1,35 @@
 import SwiftUI
 
 struct GlobalToggleView: View {
-  @State private var isEnabled = GlobalToggleManager.shared.isEnabled
+  @AppStorage(PreferenceKey.swiftShiftEnabled.rawValue) private var isEnabled = true
   @State private var toggleShortcut = GlobalToggleManager.shared.toggleShortcut
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      PreferenceToggle(
-        isOn: Binding(get: { isEnabled }, set: GlobalToggleManager.shared.setEnabled),
-        title: "Enable Swift Shift",
-        subtitle: isEnabled ? "Move and resize shortcuts are active" : "All shortcuts are paused",
-        icon: isEnabled ? "power.circle.fill" : "power.circle"
-      )
-
+    ShortcutCard(verticalPadding: 6) {
       HStack(spacing: 8) {
-        Image(systemName: "command")
-          .font(.system(size: 13))
-          .foregroundStyle(.tint)
-          .frame(width: 18)
-        Text("Toggle shortcut")
-          .font(.system(size: 12, weight: .medium))
-        Spacer()
-        ShortcutRecorderView(shortcut: $toggleShortcut)
-          .frame(width: 130)
-          .onChange(of: toggleShortcut, perform: saveToggleShortcut)
-        Button {
-          toggleShortcut = nil
-        } label: {
-          Image(systemName: "xmark.circle.fill")
-            .font(.system(size: 13))
-            .foregroundStyle(.tertiary)
+        Button(action: GlobalToggleManager.shared.toggle) {
+          Image(systemName: isEnabled ? "power.circle.fill" : "power.circle")
+            .font(.system(size: 15))
+            .foregroundStyle(isEnabled ? Color.accentColor : Color.secondary)
+            .frame(width: 22, height: 22)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Swift Shift")
+        .accessibilityValue(isEnabled ? "On" : "Off")
+        .help(isEnabled ? "Turn Swift Shift off" : "Turn Swift Shift on")
+
+        Text("Global Toggle")
+          .font(.system(size: 12, weight: .semibold))
+          .accessibilityAddTraits(.isHeader)
+
+        Spacer(minLength: 0)
+
+        ShortcutRecorderView(shortcut: $toggleShortcut)
+          .frame(width: 122)
+          .help("Click to record. Press Delete while recording to clear.")
+          .onChange(of: toggleShortcut, perform: saveToggleShortcut)
       }
-      .frame(minHeight: 28)
-    }
-    .onReceive(NotificationCenter.default.publisher(for: .swiftShiftEnabledDidChange)) { _ in
-      isEnabled = GlobalToggleManager.shared.isEnabled
     }
   }
 
