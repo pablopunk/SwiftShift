@@ -24,7 +24,7 @@ jobs:
       - run: make build
 
   test:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:

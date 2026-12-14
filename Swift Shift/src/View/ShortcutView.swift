@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-private final class FnShortcutRecorderControl: NSButton {
+final class FnShortcutRecorderControl: NSButton {
   var onShortcutChange: ((KeyboardShortcut?) -> Void)?
   var shortcut: KeyboardShortcut? {
     didSet {
@@ -156,7 +156,7 @@ private final class FnShortcutRecorderControl: NSButton {
   }
 }
 
-private struct ShortcutRecorderView: NSViewRepresentable {
+struct ShortcutRecorderView: NSViewRepresentable {
   @Binding var shortcut: KeyboardShortcut?
 
   func makeNSView(context: Context) -> FnShortcutRecorderControl {
@@ -280,6 +280,22 @@ private enum TriggerKind {
   case mouse
 }
 
+struct ShortcutCard<Content: View>: View {
+  var verticalPadding: CGFloat = 10
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    content
+      .padding(.horizontal, 10)
+      .padding(.vertical, verticalPadding)
+      .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+      )
+  }
+}
+
 struct ShortcutView: View {
   @State private var shortcut: UserShortcut
   @State private var keyboardTriggerErrorPulse = false
@@ -295,33 +311,31 @@ struct ShortcutView: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 8) {
-        Image(systemName: actionIcon())
-          .font(.system(size: 15, weight: .medium))
-          .foregroundStyle(.tint)
-          .frame(width: 22)
+    ShortcutCard {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 8) {
+          Image(systemName: actionIcon())
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(.tint)
+            .frame(width: 22)
+            .accessibilityHidden(true)
 
-        Text(shortcut.type.rawValue)
-          .font(.system(size: 15, weight: .semibold))
-      }
+          Text(shortcut.type.rawValue)
+            .font(.system(size: 15, weight: .semibold))
+            .accessibilityAddTraits(.isHeader)
+        }
 
-      VStack(spacing: 6) {
-        keyboardRow
-        mouseRow
-      }
+        VStack(spacing: 6) {
+          keyboardRow
+          mouseRow
+        }
 
-      if errorToastVisible {
-        errorToast
-          .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        if errorToastVisible {
+          errorToast
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        }
       }
     }
-    .padding(10)
-    .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-    )
     .onAppear {
       loadShortcutFromStorage()
     }

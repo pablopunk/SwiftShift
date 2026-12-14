@@ -271,19 +271,27 @@ class ShortcutsManager {
   /// Call this when the CGEventTap may have been disabled by the system
   /// (sleep, display change, session lock, etc.).
   private func rebuildAllInputHooks() {
-    // Clear active shortcut state — after a system event we can't
-    // trust that modifier keys are still held. Let next key event
-    // re-establish tracking naturally.
+    // After a system event we can't trust that modifier keys are still held.
+    // Let the next key event re-establish tracking naturally.
+    stopAllActiveTracking()
+    CGEventSupervisor.shared.cancelAll()
+    updateGlobalShortcuts()
+    MouseChordActionManager.shared.forceRebuild()
+  }
+
+  func applyEnabledState() {
+    stopAllActiveTracking()
+    updateGlobalShortcuts()
+    MouseChordActionManager.shared.updateSubscriptions()
+  }
+
+  private func stopAllActiveTracking() {
     for type in ShortcutType.allCases where activeShortcuts[type] == true {
       let action: MouseAction = type == .move ? .move : .resize
       MouseTracker.shared.stopTracking(for: action)
       cleanupMouseSubscriptions(action: action)
       activeShortcuts[type] = false
     }
-
-    CGEventSupervisor.shared.cancelAll()
-    updateGlobalShortcuts()
-    MouseChordActionManager.shared.forceRebuild()
   }
 
   private func handleSpaceChange() {
@@ -619,6 +627,7 @@ class ShortcutsManager {
 
   private func updateGlobalShortcuts() {
     clearActionsAndMonitors()
+    guard PreferencesManager.isSwiftShiftEnabled else { return }
 
     for type in ShortcutType.allCases {
       if let userShortcut = load(for: type), userShortcut.keyboardEnabled, let keyboardShortcut = userShortcut.keyboardShortcut {
@@ -1171,6 +1180,8 @@ class MouseChordActionManager {
   }
 
   private func configuredMouseOnlyAction() -> MouseAction? {
+    guard PreferencesManager.isSwiftShiftEnabled else { return nil }
+
     for type in ShortcutType.allCases {
       guard let shortcut = ShortcutsManager.shared.load(for: type), !shortcut.keyboardEnabled, shortcut.mouseEnabled else {
         continue

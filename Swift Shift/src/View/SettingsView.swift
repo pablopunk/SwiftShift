@@ -70,6 +70,8 @@ struct SettingsView: View {
         if hasPermissions {
           VStack(alignment: .leading, spacing: 8) {
             VStack(spacing: 12) {
+              GlobalToggleView()
+
               ForEach(Array(ShortcutType.allCases), id: \.self) { type in
                 ShortcutView(type: type, onShortcutChanged: refreshFunctionKeyWarning)
               }
