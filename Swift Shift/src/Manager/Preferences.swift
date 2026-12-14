@@ -12,11 +12,16 @@ enum PreferenceKey: String {
     case ignoredProcesses = "ignoredProcesses"
     case didMigrateDefaultIgnoredApps = "didMigrateDefaultIgnoredApps"
     case didMigrateDefaultIgnoredProcesses = "didMigrateDefaultIgnoredProcesses"
+    case swiftShiftEnabled = "swiftShiftEnabled"
 }
 
 class PreferencesManager {
     private static var cachedIgnoredApps: Set<String>?
-    
+
+    static var isSwiftShiftEnabled: Bool {
+        loadBool(for: .swiftShiftEnabled, defaultValue: true)
+    }
+
     static func loadBool(for key: PreferenceKey, defaultValue: Bool = false) -> Bool {
         return UserDefaults.standard.object(forKey: key.rawValue) as? Bool ?? defaultValue
     }

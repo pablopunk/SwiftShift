@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-private final class FnShortcutRecorderControl: NSButton {
+final class FnShortcutRecorderControl: NSButton {
   var onShortcutChange: ((KeyboardShortcut?) -> Void)?
   var shortcut: KeyboardShortcut? {
     didSet {
@@ -156,7 +156,7 @@ private final class FnShortcutRecorderControl: NSButton {
   }
 }
 
-private struct ShortcutRecorderView: NSViewRepresentable {
+struct ShortcutRecorderView: NSViewRepresentable {
   @Binding var shortcut: KeyboardShortcut?
 
   func makeNSView(context: Context) -> FnShortcutRecorderControl {
