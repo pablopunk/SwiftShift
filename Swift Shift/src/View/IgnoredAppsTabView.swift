@@ -15,6 +15,7 @@ struct IgnoredAppsTabView: View {
         SectionHeader(title: "Ignored Apps", icon: "eye.slash")
         Text("These apps won't respond to Swift Shift shortcuts. Games are ignored by default.")
           .font(.system(size: 11))
+          .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(.tertiary)
       }
 
@@ -25,7 +26,7 @@ struct IgnoredAppsTabView: View {
         } label: {
           HStack(spacing: 4) {
             Image(systemName: "plus.circle.fill")
-            Text("Add Application")
+            Text("Add app")
           }
           .font(.system(size: 12, weight: .medium))
         }
@@ -43,20 +44,8 @@ struct IgnoredAppsTabView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.tint)
-        .help("Adds the frontmost app, even if it is not in /Applications (e.g. Minecraft game window)")
+        .help("Ignores the app you used last, even if it is not in /Applications")
 
-        Button {
-          addWindowUnderCursor()
-        } label: {
-          HStack(spacing: 4) {
-            Image(systemName: "cursorarrow.click.2")
-            Text("Add window under cursor")
-          }
-          .font(.system(size: 12, weight: .medium))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.tint)
-        .help("Picks whatever is currently under the mouse pointer")
       }
 
       if let notice = notice {
@@ -105,19 +94,20 @@ struct IgnoredAppsTabView: View {
         }
       }
 
-      Text("System apps like Notification Center are always ignored. Fullscreen games are never moved.")
+      Text("System apps like Notification Center are always ignored. Fullscreen windows are never moved.")
         .font(.system(size: 10))
+        .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(.quaternary)
 
       if !ignoredProcesses.isEmpty {
         VStack(alignment: .leading, spacing: 4) {
-          Text("Ignored processes (no bundle, e.g. java)")
+          Text("Ignored processes")
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
           VStack(spacing: 2) {
             ForEach(ignoredProcesses, id: \.self) { proc in
               HStack {
-                Text("process:\(proc)")
+                Text(proc)
                   .font(.system(size: 12))
                   .lineLimit(1)
                 Spacer()
@@ -172,25 +162,6 @@ struct IgnoredAppsTabView: View {
       notice = "Ignored process \(exe) (app has no bundle)."
     } else {
       notice = "Active app has no bundle or process name."
-    }
-  }
-
-  private func addWindowUnderCursor() {
-    let loc = NSEvent.mouseLocation
-    guard let identity = WindowManager.appIdentityAtLocation(loc) else {
-      notice = "No window found under cursor."
-      return
-    }
-    if let bid = identity.bundleId {
-      PreferencesManager.addIgnoredApp(bid)
-      ignoredApps = PreferencesManager.getUserIgnoredApps()
-      notice = "Ignored \(bid)."
-    } else if let proc = identity.processName {
-      PreferencesManager.addIgnoredProcess(proc)
-      ignoredProcesses = PreferencesManager.getIgnoredProcesses()
-      notice = "Ignored process \(proc) (no bundle)."
-    } else {
-      notice = "Window has no bundle or process name."
     }
   }
 
