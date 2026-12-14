@@ -9,7 +9,9 @@ enum PreferenceKey: String {
     case moveWithBothMouseButtons = "moveWithBothMouseButtons"
     case fnShortcutWarningDismissed = "fnShortcutWarningDismissed"
     case ignoredApps = "ignoredApps"
+    case ignoredProcesses = "ignoredProcesses"
     case didMigrateDefaultIgnoredApps = "didMigrateDefaultIgnoredApps"
+    case didMigrateDefaultIgnoredProcesses = "didMigrateDefaultIgnoredProcesses"
 }
 
 class PreferencesManager {
@@ -39,6 +41,60 @@ class PreferencesManager {
             return savedApps
         }
         return DEFAULT_IGNORED_APP_BUNDLE_ID
+    }
+
+    // MARK: - Ignored processes (bundle-less games, e.g. bare `java`)
+
+    static func getIgnoredProcesses() -> [String] {
+        migrateDefaultIgnoredProcessesIfNeeded()
+        if let saved = UserDefaults.standard.array(forKey: PreferenceKey.ignoredProcesses.rawValue) as? [String] {
+            return saved
+        }
+        return DEFAULT_IGNORED_PROCESS_NAMES
+    }
+
+    private static func migrateDefaultIgnoredProcessesIfNeeded() {
+        guard !UserDefaults.standard.bool(forKey: PreferenceKey.didMigrateDefaultIgnoredProcesses.rawValue) else { return }
+
+        var saved = UserDefaults.standard.array(forKey: PreferenceKey.ignoredProcesses.rawValue) as? [String] ?? []
+        var merged = Set(saved.map { $0.lowercased() })
+        let originalCount = merged.count
+        merged.formUnion(DEFAULT_IGNORED_PROCESS_NAMES.map { $0.lowercased() })
+
+        if merged.count > originalCount {
+            UserDefaults.standard.set(Array(merged), forKey: PreferenceKey.ignoredProcesses.rawValue)
+        }
+
+        UserDefaults.standard.set(true, forKey: PreferenceKey.didMigrateDefaultIgnoredProcesses.rawValue)
+    }
+
+    static func setIgnoredProcesses(_ names: [String]) {
+        UserDefaults.standard.set(names.map { $0.lowercased() }, forKey: PreferenceKey.ignoredProcesses.rawValue)
+        invalidateIgnoredAppsCache()
+    }
+
+    static func addIgnoredProcess(_ name: String) {
+        let lowered = name.lowercased()
+        guard !lowered.isEmpty else { return }
+        var current = getIgnoredProcesses()
+        if !current.map({ $0.lowercased() }).contains(lowered) {
+            current.append(lowered)
+            setIgnoredProcesses(current)
+        }
+    }
+
+    static func isProcessIgnored(_ name: String?) -> Bool {
+        guard let name = name?.lowercased(), !name.isEmpty else { return false }
+        return getIgnoredProcesses().map { $0.lowercased() }.contains(name)
+    }
+
+    /// Unified check used for windows whose app may have no bundleIdentifier.
+    /// Matches LockIME's `process:<executable>` idea: bundle first, then process name.
+    static func isAppOrProcessIgnored(bundleId: String?, processName: String?) -> Bool {
+        if let bundleId = bundleId, !bundleId.isEmpty, isAppIgnored(bundleId) {
+            return true
+        }
+        return isProcessIgnored(processName)
     }
     
     private static func migrateDefaultIgnoredAppsIfNeeded() {

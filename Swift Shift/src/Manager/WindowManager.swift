@@ -7,6 +7,11 @@ struct WindowBounds {
     let bottomLeft: NSPoint
     let bottomRight: NSPoint
 }
+struct AppIdentity {
+    let bundleId: String?
+    let processName: String?
+    let pid: pid_t
+}
 class WindowManager {
     @discardableResult
     static func move(window: AXUIElement, to point: NSPoint) -> AXError {
@@ -55,7 +60,10 @@ class WindowManager {
                   let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
                   let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
                   rect.width > 1, rect.height > 1 else { return nil }
-            guard let bundleId = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, !PreferencesManager.isAppIgnored(bundleId) else { return nil }
+            let app = NSRunningApplication(processIdentifier: pid)
+            let bid = app?.bundleIdentifier
+            let pname = processName(for: pid)
+            if PreferencesManager.isAppOrProcessIgnored(bundleId: bid, processName: pname) { return nil }
             if let excludedRect = excludedRect, rect.equalTo(excludedRect) { return nil }
             return rect
         }
@@ -78,8 +86,10 @@ class WindowManager {
         for e in list.sorted(by: { ($0[kCGWindowLayer as String] as? Int ?? 0) < ($1[kCGWindowLayer as String] as? Int ?? 0) }) {
             if let bDict = e[kCGWindowBounds as String] as? [String: CGFloat], let b = CGRect(dictionaryRepresentation: bDict as CFDictionary), b.contains(mouseLocation), let pid = e[kCGWindowOwnerPID as String] as? pid_t {
                 if pid == excludingProcessID { continue }
+                if let nsApp = getNSApplication(from: AXUIElementCreateApplication(pid)) {
+                    if PreferencesManager.isAppOrProcessIgnored(bundleId: nsApp.bundleIdentifier, processName: processName(for: pid)) { continue }
+                }
                 let app = AXUIElementCreateApplication(pid); var val: AnyObject?
-                if let nsApp = getNSApplication(from: app), let bid = nsApp.bundleIdentifier, PreferencesManager.isAppIgnored(bid) { continue }
                 if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &val) == .success, let wList = val as? [AXUIElement] {
                     for w in wList {
                         if let pos = getPosition(window: w), let size = getSize(window: w) {
@@ -132,16 +142,23 @@ class WindowManager {
         var pid: pid_t = 0; AXUIElementGetPid(element, &pid); return NSRunningApplication(processIdentifier: pid)
     }
     static func isIgnoredApp(at mouseLocation: NSPoint) -> Bool {
-        guard let bid = bundleIdentifierAtLocation(mouseLocation) else { return true }
-        return PreferencesManager.isAppIgnored(bid)
+        let identity = appIdentityAtLocation(mouseLocation)
+        // Unknown app: stay safe and don't grab it (previous behaviour).
+        guard identity != nil else { return true }
+        return PreferencesManager.isAppOrProcessIgnored(bundleId: identity?.bundleId, processName: identity?.processName)
     }
     static func bundleIdentifierAtLocation(_ mouseLocation: NSPoint) -> String? {
+        return appIdentityAtLocation(mouseLocation)?.bundleId
+    }
+    /// Bundle + process identity for whatever is under the cursor.
+    /// Needed because games like Minecraft Java run as bare `java` with no bundle.
+    static func appIdentityAtLocation(_ mouseLocation: NSPoint) -> AppIdentity? {
         let sys = AXUIElementCreateSystemWide(); var el: AXUIElement?
         if AXUIElementCopyElementAtPosition(sys, Float(mouseLocation.x), Float(mouseLocation.y), &el) == .success, let el = el {
             var pid: pid_t = 0
-            if AXUIElementGetPid(el, &pid) == .success, pid != NSRunningApplication.current.processIdentifier,
-               let bid = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier {
-                return bid
+            if AXUIElementGetPid(el, &pid) == .success, pid != NSRunningApplication.current.processIdentifier {
+                let app = NSRunningApplication(processIdentifier: pid)
+                return AppIdentity(bundleId: app?.bundleIdentifier, processName: processName(for: pid), pid: pid)
             }
         }
         let list = CGWindowListCopyWindowInfo([.excludeDesktopElements, .optionOnScreenOnly], kCGNullWindowID) as? [[String: AnyObject]] ?? []
@@ -150,13 +167,56 @@ class WindowManager {
                   let b = CGRect(dictionaryRepresentation: bDict as CFDictionary),
                   b.contains(mouseLocation),
                   let pid = e[kCGWindowOwnerPID as String] as? pid_t,
-                  pid != NSRunningApplication.current.processIdentifier,
-                  let bid = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+                  pid != NSRunningApplication.current.processIdentifier
             else { continue }
-            if SYSTEM_IGNORED_APP_BUNDLE_ID.contains(bid) { continue }
-            return bid
+            let app = NSRunningApplication(processIdentifier: pid)
+            let bid = app?.bundleIdentifier
+            if let bid = bid, SYSTEM_IGNORED_APP_BUNDLE_ID.contains(bid) { continue }
+            return AppIdentity(bundleId: bid, processName: processName(for: pid), pid: pid)
         }
         return nil
+    }
+    /// Lowercased executable name, e.g. `java` for Minecraft Java Edition.
+    static func processName(for pid: pid_t) -> String? {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
+        if let exe = app.executableURL?.deletingPathExtension().lastPathComponent.lowercased(), !exe.isEmpty {
+            return exe
+        }
+        if let name = app.localizedName?.lowercased(), !name.isEmpty {
+            return name
+        }
+        return nil
+    }
+    /// True when a window should never be moved: ignored app/process or fullscreen.
+    static func shouldIgnoreWindow(_ window: AXUIElement) -> Bool {
+        if let app = getNSApplication(from: window) {
+            if PreferencesManager.isAppOrProcessIgnored(bundleId: app.bundleIdentifier, processName: processName(for: app.processIdentifier)) {
+                return true
+            }
+        }
+        return isFullscreenWindow(window)
+    }
+    /// Fullscreen (native or borderless) windows are left alone, like Wield
+    /// and GridMoveForMac do. Checks AXFullScreen first, then geometry.
+    static func isFullscreenWindow(_ window: AXUIElement) -> Bool {
+        var full: AnyObject?
+        if AXUIElementCopyAttributeValue(window, "AXFullScreen" as CFString, &full) == .success {
+            if let num = full as? NSNumber, num.boolValue { return true }
+            if let b = full as? Bool, b { return true }
+        }
+        guard let pos = getPosition(window: window), let size = getSize(window: window) else { return false }
+        let rect = CGRect(origin: pos, size: CGSize(width: size.width, height: size.height))
+        for screen in NSScreen.screens {
+            if isFullscreenRect(windowRect: rect, screenFrame: screen.frame) { return true }
+        }
+        return false
+    }
+    /// Pure helper, unit-tested. Tolerance covers 1-2px rounding on borderless games.
+    static func isFullscreenRect(windowRect: CGRect, screenFrame: CGRect, tolerance: CGFloat = 2) -> Bool {
+        return abs(windowRect.origin.x - screenFrame.origin.x) <= tolerance
+            && abs(windowRect.origin.y - screenFrame.origin.y) <= tolerance
+            && abs(windowRect.width - screenFrame.width) <= tolerance
+            && abs(windowRect.height - screenFrame.height) <= tolerance
     }
     static func convertYCoordinateBecauseTheAreTwoFuckingCoordinateSystems(point: NSPoint) -> NSPoint {
         return NSPoint(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).height - point.y)
