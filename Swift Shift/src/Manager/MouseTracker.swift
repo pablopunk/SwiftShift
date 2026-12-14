@@ -121,8 +121,7 @@ class MouseTracker {
         disableEnhancedUIForTrackedApp()
     }
     private func shouldIgnore(window: AXUIElement) -> Bool {
-        guard let app = WindowManager.getNSApplication(from: window), let bid = app.bundleIdentifier, PreferencesManager.isAppIgnored(bid) else { return false }
-        return true
+        return WindowManager.shouldIgnoreWindow(window)
     }
     private func verticalDelta(from initial: NSPoint, to current: NSPoint) -> CGFloat {
         switch mouseLocationCoordinateSpace {

@@ -8,6 +8,7 @@ final class PreferencesManagerTests: XCTestCase {
         // Clear UserDefaults for the test suite to avoid cross-test contamination
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: PreferenceKey.ignoredApps.rawValue)
+        defaults.removeObject(forKey: PreferenceKey.ignoredProcesses.rawValue)
         defaults.removeObject(forKey: PreferenceKey.focusOnApp.rawValue)
         defaults.removeObject(forKey: PreferenceKey.showMenuBarIcon.rawValue)
         defaults.removeObject(forKey: PreferenceKey.useQuadrants.rawValue)
@@ -15,6 +16,7 @@ final class PreferencesManagerTests: XCTestCase {
         defaults.removeObject(forKey: PreferenceKey.requireMouseClick.rawValue)
         // Default to migration-complete to prevent tests from accidentally triggering migration
         defaults.set(true, forKey: PreferenceKey.didMigrateDefaultIgnoredApps.rawValue)
+        defaults.set(true, forKey: PreferenceKey.didMigrateDefaultIgnoredProcesses.rawValue)
         defaults.synchronize()
         PreferencesManager.invalidateIgnoredAppsCache()
     }
@@ -22,7 +24,9 @@ final class PreferencesManagerTests: XCTestCase {
     override func tearDown() {
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: PreferenceKey.ignoredApps.rawValue)
+        defaults.removeObject(forKey: PreferenceKey.ignoredProcesses.rawValue)
         defaults.removeObject(forKey: PreferenceKey.didMigrateDefaultIgnoredApps.rawValue)
+        defaults.removeObject(forKey: PreferenceKey.didMigrateDefaultIgnoredProcesses.rawValue)
         defaults.removeObject(forKey: PreferenceKey.focusOnApp.rawValue)
         defaults.removeObject(forKey: PreferenceKey.showMenuBarIcon.rawValue)
         defaults.removeObject(forKey: PreferenceKey.useQuadrants.rawValue)
@@ -226,5 +230,55 @@ final class PreferencesManagerTests: XCTestCase {
         let apps = PreferencesManager.getUserIgnoredApps()
         // Should only return the custom apps, not merged with defaults
         XCTAssertEqual(Set(apps), Set(customApps))
+    }
+
+    // MARK: - Issue #201: games + bundle-less processes
+
+    func testDefaultIgnoredApps_containsRealGamesOnly() {
+        // Real games stay ignored by default.
+        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.mojang.minecraft"))
+        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.riotgames.leagueoflegends"))
+        // Launchers/stores are normal windows and must NOT be defaults.
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.mojang.minecraftlauncher"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.valvesoftware.steam"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.epicgames.EpicGamesLauncher"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.blizzard.battle.net"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.gog.galaxy"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.riotgames.riotclient"))
+    }
+
+    func testDefaultIgnoredProcesses_containsJava() {
+        XCTAssertTrue(DEFAULT_IGNORED_PROCESS_NAMES.map { $0.lowercased() }.contains("java"))
+    }
+
+    func testIsProcessIgnored_caseInsensitive() {
+        PreferencesManager.setIgnoredProcesses(["java"])
+        XCTAssertTrue(PreferencesManager.isProcessIgnored("java"))
+        XCTAssertTrue(PreferencesManager.isProcessIgnored("JAVA"))
+        XCTAssertTrue(PreferencesManager.isProcessIgnored("Java"))
+        XCTAssertFalse(PreferencesManager.isProcessIgnored("minecraft"))
+        XCTAssertFalse(PreferencesManager.isProcessIgnored(nil))
+        XCTAssertFalse(PreferencesManager.isProcessIgnored(""))
+    }
+
+    func testIsAppOrProcessIgnored_bundleNilFallsBackToProcess() {
+        PreferencesManager.setUserIgnoredApps(["com.example.game"])
+        PreferencesManager.setIgnoredProcesses(["java"])
+        // Minecraft Java: no bundle, bare java process -> ignored
+        XCTAssertTrue(PreferencesManager.isAppOrProcessIgnored(bundleId: nil, processName: "java"))
+        XCTAssertTrue(PreferencesManager.isAppOrProcessIgnored(bundleId: nil, processName: "JAVA"))
+        // Unknown bundle + unknown process -> not ignored
+        XCTAssertFalse(PreferencesManager.isAppOrProcessIgnored(bundleId: nil, processName: "finder"))
+        XCTAssertFalse(PreferencesManager.isAppOrProcessIgnored(bundleId: nil, processName: nil))
+        // Known bundle still works when process is unknown
+        XCTAssertTrue(PreferencesManager.isAppOrProcessIgnored(bundleId: "com.example.game", processName: nil))
+    }
+
+    func testAddIgnoredProcess_lowercasesAndDedupes() {
+        PreferencesManager.setIgnoredProcesses([])
+        PreferencesManager.addIgnoredProcess("JAVA")
+        PreferencesManager.addIgnoredProcess("java")
+        let names = PreferencesManager.getIgnoredProcesses()
+        XCTAssertEqual(names.filter { $0 == "java" }.count, 1)
     }
 }

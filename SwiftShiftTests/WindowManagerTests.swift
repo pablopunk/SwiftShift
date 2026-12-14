@@ -96,4 +96,29 @@ final class WindowManagerTests: XCTestCase {
         XCTAssertEqual(bounds.topRight.x, 100)
         XCTAssertEqual(bounds.bottomRight.y, 0)
     }
+
+    // MARK: - Issue #201: fullscreen borderless games are never moved
+
+    func testIsFullscreenRect_exactMatch() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        XCTAssertTrue(WindowManager.isFullscreenRect(windowRect: screen, screenFrame: screen))
+    }
+
+    func testIsFullscreenRect_withinTolerance() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let borderless = CGRect(x: 1, y: 1, width: 1511, height: 981)
+        XCTAssertTrue(WindowManager.isFullscreenRect(windowRect: borderless, screenFrame: screen))
+    }
+
+    func testIsFullscreenRect_windowedIsNotFullscreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let windowed = CGRect(x: 100, y: 100, width: 800, height: 600)
+        XCTAssertFalse(WindowManager.isFullscreenRect(windowRect: windowed, screenFrame: screen))
+    }
+
+    func testIsFullscreenRect_smallOffsetIsNotFullscreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let shifted = CGRect(x: 10, y: 0, width: 1512, height: 982)
+        XCTAssertFalse(WindowManager.isFullscreenRect(windowRect: shifted, screenFrame: screen))
+    }
 }
