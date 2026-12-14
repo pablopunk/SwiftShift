@@ -3,6 +3,14 @@
     <channel>
         <title>Swift Shift</title>
         <item>
+            <title>1.6.2</title>
+            <pubDate>Mon, 14 Dec 2026 22:07:10 +0100</pubDate>
+            <sparkle:version>1.6.2</sparkle:version>
+            <sparkle:shortVersionString>1.6.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/pablopunk/SwiftShift/releases/download/1.6.2/SwiftShift.zip" length="4744984" type="application/octet-stream" sparkle:edSignature="5L+/uQ6A0liK27jO6LvCVnpM2xEiRy7SfxeT9YRHaWuzB9AntBzmP5iZgmR8/1TILozW5J2XONM6hvcCHDcHBQ=="/>
+        </item>
+        <item>
             <title>1.6.1</title>
             <pubDate>Mon, 14 Dec 2026 15:45:03 +0100</pubDate>
             <sparkle:version>1.6.1</sparkle:version>
@@ -17,14 +25,6 @@
             <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/pablopunk/SwiftShift/releases/latest/download/SwiftShift.zip" length="4727048" type="application/octet-stream" sparkle:edSignature="ymetTwFYZZYx/fZcKlOK5U51Iq4KIqUr8hFAN2+qlAHlZexnkipmXl7fw9bJu7tk5Q5/HfEM0ISsqxUJLKXwDg=="/>
-        </item>
-        <item>
-            <title>1.5.0</title>
-            <pubDate>Fri, 18 Sep 2026 10:43:40 +0200</pubDate>
-            <sparkle:version>1.5.0</sparkle:version>
-            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/pablopunk/SwiftShift/releases/latest/download/SwiftShift.zip" length="4484236" type="application/octet-stream" sparkle:edSignature="Y+XA4+0dQkmaTiHHh4DJl/0EHdBPJV86/HF9VWGNKkiC9H6E/hrlf07CPbFZOTXT/Eg/fTbZjhg3/Ba6A1rHBg=="/>
         </item>
     </channel>
 </rss>
