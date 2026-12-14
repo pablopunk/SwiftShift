@@ -7,23 +7,11 @@ let DEFAULT_IGNORED_APP_BUNDLE_ID = [
   "pl.maketheweb.cleanshotx-setapp",
   "com.pointum.hazeover",
   "com.pointum.hazeover-setapp",
-  // Games + launchers (issue #201: Minecraft moves while holding left click).
-  // Launchers live in /Applications but the real game is often a child
-  // process with a different bundle (or no bundle at all, e.g. bare `java`).
-  // Ignoring the launcher bundle alone is not enough, see process fallback.
-  "com.mojang.minecraftlauncher",
+  // Real games only (issue #201). Launchers/stores stay out by default:
+  // they are normal windows, and users can add them via Add active app /
+  // window under cursor.
   "com.mojang.minecraft",
-  "org.prismlauncher.PrismLauncher",
-  "org.multimc.MultiMC5",
-  "com.valvesoftware.steam",
-  "com.epicgames.EpicGamesLauncher",
-  "com.blizzard.battle.net",
-  "net.battle.app",
-  "com.gog.galaxy",
-  "com.riotgames.riotclient",
   "com.riotgames.leagueoflegends",
-  "com.ea.EAApp",
-  "com.ubisoft.Uplay",
 ]
 
 /// Lowercased executable names matched when an app has no bundleIdentifier

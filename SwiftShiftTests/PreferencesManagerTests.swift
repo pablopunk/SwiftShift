@@ -234,10 +234,17 @@ final class PreferencesManagerTests: XCTestCase {
 
     // MARK: - Issue #201: games + bundle-less processes
 
-    func testDefaultIgnoredApps_containsMinecraftAndLaunchers() {
-        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.mojang.minecraftlauncher"))
-        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.valvesoftware.steam"))
-        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.epicgames.EpicGamesLauncher"))
+    func testDefaultIgnoredApps_containsRealGamesOnly() {
+        // Real games stay ignored by default.
+        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.mojang.minecraft"))
+        XCTAssertTrue(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.riotgames.leagueoflegends"))
+        // Launchers/stores are normal windows and must NOT be defaults.
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.mojang.minecraftlauncher"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.valvesoftware.steam"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.epicgames.EpicGamesLauncher"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.blizzard.battle.net"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.gog.galaxy"))
+        XCTAssertFalse(DEFAULT_IGNORED_APP_BUNDLE_ID.contains("com.riotgames.riotclient"))
     }
 
     func testDefaultIgnoredProcesses_containsJava() {
