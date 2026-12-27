@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 // Private window-server API. With `SetsCursorInBackground` on, `NSCursor.set()` changes
 // the system cursor even though SwiftShift is a background (LSUIElement) app.
@@ -9,6 +10,13 @@ private func _CGSDefaultConnection() -> CGSConnectionID
 @_silgen_name("CGSSetConnectionProperty")
 @discardableResult
 private func CGSSetConnectionProperty(_ cid: CGSConnectionID, _ target: CGSConnectionID, _ key: CFString, _ value: CFTypeRef) -> Int32
+
+/// SkyLight's global cursor visibility (non-zero = visible). Looked up at runtime so a missing symbol only disables the re-hide guard.
+private let cursorIsVisible: (@convention(c) () -> Int32)? = {
+  guard let handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
+        let symbol = dlsym(handle, "SLCursorIsVisible") else { return nil }
+  return unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)
+}()
 
 enum CursorState: Equatable {
   case idle
@@ -23,11 +31,13 @@ enum CursorState: Equatable {
 /// What the prefix observer has seen from the keyboard and left mouse button.
 struct GestureObserverState: Equatable {
   var prefixHeld = false
+  /// A movable window is under the pointer: the open hand doesn't show over the desktop, menu bar or Dock.
+  var overWindow = true
   var leftDragging = false
 
   var cursorState: CursorState {
     if leftDragging { return .grabbing }
-    if prefixHeld { return .grab }
+    if prefixHeld && overWindow { return .grab }
     return .idle
   }
 
@@ -35,9 +45,13 @@ struct GestureObserverState: Equatable {
     prefixHeld = held
   }
 
-  /// A left click with the prefix held starts the native drag; without the prefix it's a normal click.
+  mutating func pointerMoved(overWindow over: Bool) {
+    overWindow = over
+  }
+
+  /// A left click with the prefix held on a window starts the native drag; anything else is a normal click.
   mutating func leftMouseDown() {
-    leftDragging = prefixHeld
+    leftDragging = prefixHeld && overWindow
   }
 
   mutating func leftMouseUp() {
@@ -67,14 +81,20 @@ final class CursorManager {
   /// Fallback position refresh while a gesture is active, in case no mouse event arrives
   /// (e.g. during the native window drag).
   private static let followInterval: TimeInterval = 1.0 / 120.0
+  /// Window hit-test every 4th tick (30 Hz) while the prefix is held: about 0.6 ms each.
+  private static let windowCheckEveryTicks = 4
+  private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "SwiftShift", category: "cursor")
 
   private var observer = GestureObserverState()
   private var trackingState: CursorState?
   private(set) var currentState: CursorState = .idle
   private var baseMonitors: [Any] = []
   private var activeMonitors: [Any] = []
-  private var followTimer: Timer?
+  private var pointerTimer: Timer?
+  private var ticks = 0
+  private var lastCheckedLocation = CGPoint(x: -1, y: -1)
   private var systemCursorHidden = false
+  private var extraHides = 0
   private lazy var overlay = CursorOverlayWindow()
   private var enabledObserver: Any?
   private lazy var backgroundCursorEnabled: Bool = {
@@ -129,14 +149,15 @@ final class CursorManager {
   func endTracking() {
     trackingState = nil
     observer.leftMouseUp()
-    observer.flagsChanged(prefixHeld: shouldObservePrefix(NSEvent.modifierFlags))
+    updatePrefix(NSEvent.modifierFlags)
     apply()
   }
 
-  /// Keeps the drawn cursor under the pointer.
+  /// Keeps the drawn cursor under the pointer and the real one hidden.
   func reassert() {
     guard currentState != .idle else { return }
     overlay.follow(NSEvent.mouseLocation)
+    keepSystemCursorHidden()
   }
 
   func reset() {
@@ -169,14 +190,13 @@ final class CursorManager {
   private func handle(_ event: NSEvent) {
     switch event.type {
     case .flagsChanged:
-      observer.flagsChanged(prefixHeld: shouldObservePrefix(event.modifierFlags))
+      updatePrefix(event.modifierFlags)
     case .leftMouseDown:
-      // Re-check: the pointer may have moved onto an ignored app since the prefix went down.
-      observer.flagsChanged(prefixHeld: shouldObservePrefix(event.modifierFlags))
+      updatePrefix(event.modifierFlags)
       observer.leftMouseDown()
     case .leftMouseUp:
       observer.leftMouseUp()
-      observer.flagsChanged(prefixHeld: shouldObservePrefix(NSEvent.modifierFlags))
+      updatePrefix(NSEvent.modifierFlags)
     case .keyDown:
       observer.keyDown()
     default:
@@ -185,12 +205,21 @@ final class CursorManager {
     apply()
   }
 
-  private func shouldObservePrefix(_ flags: NSEvent.ModifierFlags) -> Bool {
-    guard Self.isNativeDragPrefix(flags),
-          PreferencesManager.isSwiftShiftEnabled,
-          UserDefaults.standard.bool(forKey: Self.nativeDragDefaultsKey) else { return false }
+  private func updatePrefix(_ flags: NSEvent.ModifierFlags) {
+    let held = Self.isNativeDragPrefix(flags)
+      && PreferencesManager.isSwiftShiftEnabled
+      && UserDefaults.standard.bool(forKey: Self.nativeDragDefaultsKey)
+    observer.flagsChanged(prefixHeld: held)
+    if held { checkPointer(force: true) }
+  }
+
+  /// While the prefix is held, follows whether the pointer is over a movable window.
+  private func checkPointer(force: Bool = false) {
+    guard observer.prefixHeld, !observer.leftDragging, trackingState == nil else { return }
     let location = CGEvent(source: nil)?.location ?? .zero
-    return !WindowManager.isIgnoredApp(at: location)
+    guard force || location != lastCheckedLocation else { return }
+    lastCheckedLocation = location
+    observer.pointerMoved(overWindow: WindowManager.isMovableWindow(at: location))
   }
 
   // MARK: - Applying the cursor
@@ -200,14 +229,13 @@ final class CursorManager {
       DispatchQueue.main.async { [weak self] in self?.apply() }
       return
     }
+    defer { updatePointerWatch() }
     let state = PreferencesManager.isSwiftShiftEnabled || trackingState != nil
       ? Self.resolve(observer: observer.cursorState, tracking: trackingState)
       : .idle
     guard state != currentState else { reassert(); return }
-    let wasIdle = currentState == .idle
     currentState = state
     if state == .idle {
-      stopReasserting()
       overlay.orderOut(nil)
       showSystemCursor()
       return
@@ -216,7 +244,6 @@ final class CursorManager {
     guard backgroundCursorEnabled else { return }
     overlay.show(cursor(for: state), at: NSEvent.mouseLocation)
     hideSystemCursor()
-    if wasIdle { startReasserting() }
   }
 
   /// Global while SwiftShift's connection holds it: other apps can't unhide it, and the
@@ -229,27 +256,58 @@ final class CursorManager {
   private func showSystemCursor() {
     guard systemCursorHidden else { return }
     CGDisplayShowCursor(CGMainDisplayID())
+    // Undo extra hides from `keepSystemCursorHidden`, but only while the cursor is still hidden,
+    // so this can't show it more times than it was hidden.
+    while extraHides > 0, let isVisible = cursorIsVisible, isVisible() == 0 {
+      CGDisplayShowCursor(CGMainDisplayID())
+      extraHides -= 1
+    }
+    extraHides = 0
     systemCursorHidden = false
   }
 
-  private func startReasserting() {
-    let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
-    if let m = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in self?.reassert() }) {
-      activeMonitors.append(m)
+  /// Something can show the real cursor again while the gesture cursor is drawn, and then both show.
+  /// Hide it again on the next tick, and log it so the cause can be traced.
+  private func keepSystemCursorHidden() {
+    guard systemCursorHidden, let isVisible = cursorIsVisible, isVisible() != 0 else { return }
+    let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+    Self.log.info("System cursor came back while hidden (frontmost: \(app, privacy: .public)); hiding again")
+    if CGDisplayHideCursor(CGMainDisplayID()) == .success { extraHides += 1 }
+  }
+
+  /// Watches the pointer while the prefix is held (open hand only over windows) or a cursor is drawn.
+  private func updatePointerWatch() {
+    let needed = observer.prefixHeld || currentState != .idle
+    if needed, pointerTimer == nil {
+      let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+      if let m = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in self?.reassert() }) {
+        activeMonitors.append(m)
+      }
+      if let m = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.reassert(); return e }) {
+        activeMonitors.append(m)
+      }
+      let timer = Timer(timeInterval: Self.followInterval, repeats: true) { [weak self] _ in self?.tick() }
+      RunLoop.main.add(timer, forMode: .common)
+      pointerTimer = timer
+    } else if !needed, pointerTimer != nil {
+      stopReasserting()
     }
-    if let m = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.reassert(); return e }) {
-      activeMonitors.append(m)
-    }
-    let timer = Timer(timeInterval: Self.followInterval, repeats: true) { [weak self] _ in self?.reassert() }
-    RunLoop.main.add(timer, forMode: .common)
-    followTimer = timer
+  }
+
+  private func tick() {
+    reassert()
+    ticks &+= 1
+    guard ticks % Self.windowCheckEveryTicks == 0 else { return }
+    let before = observer.cursorState
+    checkPointer()
+    if observer.cursorState != before { apply() }
   }
 
   private func stopReasserting() {
     activeMonitors.forEach(NSEvent.removeMonitor)
     activeMonitors = []
-    followTimer?.invalidate()
-    followTimer = nil
+    pointerTimer?.invalidate()
+    pointerTimer = nil
   }
 
   private func cursor(for state: CursorState) -> NSCursor {
