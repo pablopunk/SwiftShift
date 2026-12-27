@@ -13,6 +13,12 @@ fileprivate func postNudgeReplay(_ event: CGEvent) {
   copy.post(tap: .cghidEventTap)
 }
 
+/// Whether the button that produced `event` (a mouse down) is still physically held.
+fileprivate func isButtonStillHeld(for event: CGEvent) -> Bool {
+  let button: CGMouseButton = event.type == .rightMouseDown ? .right : .left
+  return CGEventSource.buttonState(.hidSystemState, button: button)
+}
+
 enum ShortcutType: String, CaseIterable {
   case move = "Move"
   case resize = "Resize"
@@ -188,6 +194,9 @@ class ShortcutsManager {
   var globalMonitors: [Any] = []
   private(set) var activeShortcuts: [ShortcutType: Bool] = [:]
   private var mouseSubscriptions: Set<String> = []
+  /// Per action: hands back a withheld mouse-down when its subscriptions are torn down mid-press,
+  /// so the app under the pointer doesn't lose the click.
+  private var pendingPressFlushers: [MouseAction: () -> Void] = [:]
   private var workspaceNotificationObserver: Any?
   private var systemEventObservers: [Any] = []
   var hasActiveShortcut: Bool {
@@ -430,6 +439,9 @@ class ShortcutsManager {
   }
 
   private func cleanupAllMouseSubscriptions() {
+    let flushers = pendingPressFlushers
+    pendingPressFlushers = [:]
+    flushers.values.forEach { $0() }
     for subscriptionKey in mouseSubscriptions {
       CGEventSupervisor.shared.cancel(subscriber: subscriptionKey)
     }
@@ -719,6 +731,15 @@ class ShortcutsManager {
         guard let self = self, self.activeShortcuts[userShortcut.type] == true else { return }
         if isNudgeReplay(event) { return }
         guard self.isShortcutStillPressed(userShortcut) else {
+          // Modifiers went up before the button: finish the press instead of leaking a bare mouse-up.
+          if let pending = pendingDown {
+            pendingDown = nil
+            event.cancel()
+            if !didStartTracking {
+              postNudgeReplay(pending)
+              postNudgeReplay(event)
+            }
+          }
           self.stopTracking(userShortcut, action)
           return
         }
@@ -737,6 +758,14 @@ class ShortcutsManager {
     mouseSubscriptions.insert(downKey)
     mouseSubscriptions.insert(dragKey)
     mouseSubscriptions.insert(upKey)
+    pendingPressFlushers[action] = {
+      // Torn down while the button is still held and no gesture started: hand the press back.
+      // Its real mouse-up then reaches the app normally, since nothing intercepts it anymore.
+      if let pending = pendingDown, !didStartTracking, isButtonStillHeld(for: pending) {
+        postNudgeReplay(pending)
+      }
+      pendingDown = nil
+    }
   }
 
   private func startTrackingWithBothMouseButtons(_ userShortcut: UserShortcut, _ action: MouseAction) {
@@ -775,6 +804,9 @@ class ShortcutsManager {
 
         if leftButtonIsDown && rightButtonIsDown && !isMouseTracking {
           isMouseTracking = true
+          // Both presses now belong to the gesture: neither may be replayed as a click later.
+          leftDownEvent = nil
+          rightDownEvent = nil
           MouseTracker.shared.startTracking(for: action, button: .both)
         }
       })
@@ -786,6 +818,17 @@ class ShortcutsManager {
         guard let self = self, self.activeShortcuts[userShortcut.type] == true else { return }
         if isNudgeReplay(event) { return }
         guard self.isShortcutStillPressed(userShortcut) else {
+          // Modifiers went up before this button: swallow its up, or finish a plain click.
+          let pending: CGEvent? = event.type == .leftMouseUp ? leftDownEvent : rightDownEvent
+          let intercepted = (event.type == .leftMouseUp && leftButtonIsDown) || (event.type == .rightMouseUp && rightButtonIsDown)
+          if event.type == .leftMouseUp { leftButtonIsDown = false; leftDownEvent = nil } else { rightButtonIsDown = false; rightDownEvent = nil }
+          if intercepted {
+            event.cancel()
+            if let pending, !isMouseTracking {
+              postNudgeReplay(pending)
+              postNudgeReplay(event)
+            }
+          }
           self.stopTracking(userShortcut, action)
           return
         }
@@ -815,6 +858,15 @@ class ShortcutsManager {
 
     mouseSubscriptions.insert(downKey)
     mouseSubscriptions.insert(upKey)
+    pendingPressFlushers[action] = {
+      if !isMouseTracking {
+        for pending in [leftDownEvent, rightDownEvent].compactMap({ $0 }) where isButtonStillHeld(for: pending) {
+          postNudgeReplay(pending)
+        }
+      }
+      leftDownEvent = nil
+      rightDownEvent = nil
+    }
   }
 
   private func stopTracking(_ userShortcut: UserShortcut, _ action: MouseAction) {
@@ -829,6 +881,7 @@ class ShortcutsManager {
   }
 
   private func cleanupMouseSubscriptions(action: MouseAction) {
+    pendingPressFlushers.removeValue(forKey: action)?()
     let downKey = "\(action.rawValue)_mouseDown"
     let dragKey = "\(action.rawValue)_mouseDrag"
     let upKey = "\(action.rawValue)_mouseUp"

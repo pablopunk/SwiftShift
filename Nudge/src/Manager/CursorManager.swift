@@ -83,6 +83,9 @@ final class CursorManager {
   private static let followInterval: TimeInterval = 1.0 / 120.0
   /// Window hit-test every 4th tick (30 Hz) while the prefix is held: about 0.6 ms each.
   private static let windowCheckEveryTicks = 4
+  /// Re-hides allowed per hidden period. Normal reappearances are rare; this only stops a runaway
+  /// (about half a second of hides that don't take) from piling up hides that might never be undone.
+  private static let maxExtraHides = 64
   private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Nudge", category: "cursor")
 
   private var observer = GestureObserverState()
@@ -97,6 +100,7 @@ final class CursorManager {
   private var extraHides = 0
   private lazy var overlay = CursorOverlayWindow()
   private var enabledObserver: Any?
+  private var systemObservers: [Any] = []
   private lazy var backgroundCursorEnabled: Bool = {
     let cid = _CGSDefaultConnection()
     return CGSSetConnectionProperty(cid, cid, "SetsCursorInBackground" as CFString, kCFBooleanTrue) == 0
@@ -106,6 +110,14 @@ final class CursorManager {
     installBaseMonitors()
     enabledObserver = NotificationCenter.default.addObserver(forName: .nudgeEnabledDidChange, object: nil, queue: .main) { [weak self] _ in
       self?.reset()
+    }
+    // Key releases during sleep or a lock can go unseen: drop the drawn cursor and start clean.
+    let workspace = NSWorkspace.shared.notificationCenter
+    for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+      systemObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.reset() })
+    }
+    for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+      systemObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.resyncWithHardware() })
     }
   }
 
@@ -173,6 +185,23 @@ final class CursorManager {
     activeMonitors = []
     if let enabledObserver { NotificationCenter.default.removeObserver(enabledObserver) }
     enabledObserver = nil
+    systemObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+    systemObservers = []
+  }
+
+  /// Re-reads the real modifier and left-button state, in case a release was never delivered
+  /// (Secure Input, sleep, lock, a Space switch). Returns true if the observer state changed.
+  @discardableResult
+  private func resyncWithHardware() -> Bool {
+    let before = observer
+    if observer.leftDragging, NSEvent.pressedMouseButtons & 1 == 0 { observer.leftMouseUp() }
+    // Only clears a stale "held": a ⌃⌘ key shortcut drops the prefix on purpose (see `keyDown`).
+    if !observer.leftDragging, observer.prefixHeld, !Self.isNativeDragPrefix(NSEvent.modifierFlags) {
+      updatePrefix(NSEvent.modifierFlags)
+    }
+    guard observer != before else { return false }
+    apply()
+    return true
   }
 
   // MARK: - Prefix observer (listen-only, never cancels events)
@@ -257,7 +286,7 @@ final class CursorManager {
     guard systemCursorHidden else { return }
     CGDisplayShowCursor(CGMainDisplayID())
     // Undo extra hides from `keepSystemCursorHidden`, but only while the cursor is still hidden,
-    // so this can't show it more times than it was hidden.
+    // so this can't show it more times than it was hidden. `maxExtraHides` bounds what can be left over.
     while extraHides > 0, let isVisible = cursorIsVisible, isVisible() == 0 {
       CGDisplayShowCursor(CGMainDisplayID())
       extraHides -= 1
@@ -269,9 +298,9 @@ final class CursorManager {
   /// Something can show the real cursor again while the gesture cursor is drawn, and then both show.
   /// Hide it again on the next tick, and log it so the cause can be traced.
   private func keepSystemCursorHidden() {
-    guard systemCursorHidden, let isVisible = cursorIsVisible, isVisible() != 0 else { return }
+    guard systemCursorHidden, extraHides < Self.maxExtraHides, let isVisible = cursorIsVisible, isVisible() != 0 else { return }
     let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
-    Self.log.info("System cursor came back while hidden (frontmost: \(app, privacy: .public)); hiding again")
+    Self.log.info("System cursor came back while hidden (frontmost: \(app, privacy: .private)); hiding again")
     if CGDisplayHideCursor(CGMainDisplayID()) == .success { extraHides += 1 }
   }
 
@@ -298,6 +327,7 @@ final class CursorManager {
     reassert()
     ticks &+= 1
     guard ticks % Self.windowCheckEveryTicks == 0 else { return }
+    if resyncWithHardware() { return }
     let before = observer.cursorState
     checkPointer()
     if observer.cursorState != before { apply() }

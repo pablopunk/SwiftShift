@@ -8,7 +8,9 @@ class MouseTracker {
     private var mouseEventMonitor: Any?, initialMouseLocation, initialWindowLocation: NSPoint?
     private var trackedWindow: AXUIElement?, trackedWindowIsFocused = false, shouldFocusWindow = false
     private var currentAction: MouseAction = .none, trackingTimer: Timer?
+    /// Safety net for a lost mouse-up: ends a gesture after this long with no movement and no button held.
     private let trackingTimeout: TimeInterval = 10
+    private var lastTrackingActivity: TimeInterval = 0
     private var shouldUseQuadrants = false, quadrant: Quadrant?, windowSize: CGSize?, isTracking = false
     private var spaceChangeObserver: Any?, pendingMouseLocation: NSPoint?
     private var snapRects: [CGRect] = []
@@ -178,9 +180,17 @@ class MouseTracker {
         mouseEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [mask]) { [weak self] e in self?.handleMouseMoved(e) }
     }
     private func startTrackingTimer() {
+        lastTrackingActivity = ProcessInfo.processInfo.systemUptime
+        armTrackingTimer(after: trackingTimeout)
+    }
+    private func armTrackingTimer(after interval: TimeInterval) {
         trackingTimer?.invalidate()
-        trackingTimer = Timer.scheduledTimer(withTimeInterval: trackingTimeout, repeats: false) { [weak self] _ in
+        trackingTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             guard let self = self else { return }
+            let idle = ProcessInfo.processInfo.systemUptime - self.lastTrackingActivity
+            // A long drag or resize is fine: keep going while the pointer moves or a button is held.
+            if idle < self.trackingTimeout { self.armTrackingTimer(after: self.trackingTimeout - idle); return }
+            if NSEvent.pressedMouseButtons != 0 { self.armTrackingTimer(after: self.trackingTimeout); return }
             self.stopTracking(for: self.currentAction)
         }
     }
@@ -209,6 +219,7 @@ class MouseTracker {
         }
         if shouldFocusWindow && !trackedWindowIsFocused, let w = trackedWindow { WindowManager.focus(window: w); trackedWindowIsFocused = true }
         CursorManager.shared.reassert()
+        lastTrackingActivity = ProcessInfo.processInfo.systemUptime
         pendingMouseLocation = mouseLocation
         // No throttling here: the math below is trivial and AXWindowWriter
         // self-paces (latest-wins), so every event improves temporal resolution.
