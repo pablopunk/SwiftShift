@@ -32,7 +32,7 @@ class MouseTracker {
     func startTracking(for action: MouseAction, button: MouseButton) {
         if currentAction != .none { stopTracking(for: currentAction) }
         prepareTracking(for: action, mouseLocation: NSEvent.mouseLocation, coordinateSpace: .appKit)
-        if trackedWindow != nil { registerMouseEventMonitor(button: button); startTrackingTimer(); isTracking = true }
+        if trackedWindow != nil { registerMouseEventMonitor(button: button); startTrackingTimer(); isTracking = true; showTrackingCursor() }
     }
     @discardableResult
     func startTrackingForExternalMouseUpdates(for action: MouseAction, initialMouseLocation: NSPoint) -> Bool {
@@ -43,6 +43,7 @@ class MouseTracker {
         }
         isTracking = true
         startTrackingTimer()
+        showTrackingCursor()
         return true
     }
     func stopTracking(for action: MouseAction) {
@@ -53,6 +54,10 @@ class MouseTracker {
         AXWindowWriter.shared.endGesture()
         restoreEnhancedUIForTrackedApp()
         invalidateTrackingTimer(); removeMouseEventMonitor(); resetTrackingVariables(); clearQueuedExternalMouseUpdate(); isTracking = false
+        CursorManager.shared.endTracking()
+    }
+    private func showTrackingCursor() {
+        CursorManager.shared.beginTracking(currentAction, quadrant: shouldUseQuadrants ? quadrant : nil)
     }
     private static let enhancedUIAttribute = "AXEnhancedUserInterface" as CFString
     /// Disables `AXEnhancedUserInterface` on the tracked window's app for the duration of a
@@ -100,6 +105,7 @@ class MouseTracker {
         AXWindowWriter.shared.reset(origin: initialWindowLocation, size: windowSize)
         if currentAction == .resize, shouldUseQuadrants, let m = initialMouseLocation, let w = initialWindowLocation, let s = windowSize {
             quadrant = determineQuadrant(mouseLocation: windowBoundsMouseLocation(m), windowSize: s, windowLocation: w)
+            showTrackingCursor()
         }
     }
     private func prepareTracking(for action: MouseAction, mouseLocation: NSPoint, coordinateSpace: MouseLocationCoordinateSpace) {
@@ -202,6 +208,7 @@ class MouseTracker {
             return
         }
         if shouldFocusWindow && !trackedWindowIsFocused, let w = trackedWindow { WindowManager.focus(window: w); trackedWindowIsFocused = true }
+        CursorManager.shared.reassert()
         pendingMouseLocation = mouseLocation
         // No throttling here: the math below is trivial and AXWindowWriter
         // self-paces (latest-wins), so every event improves temporal resolution.

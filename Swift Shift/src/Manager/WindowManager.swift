@@ -73,34 +73,77 @@ class WindowManager {
         return getCurrentWindow(at: ev.location)
     }
     static func getCurrentWindow(at mouseLocation: NSPoint) -> AXUIElement? {
-        let currentPID = NSRunningApplication.current.processIdentifier
-        let sys = AXUIElementCreateSystemWide(); var el: AXUIElement?
-        if AXUIElementCopyElementAtPosition(sys, Float(mouseLocation.x), Float(mouseLocation.y), &el) == .success, let el = el, let w = getWindow(from: el) {
-            var pid: pid_t = 0; AXUIElementGetPid(w, &pid)
-            if pid != currentPID { return w }
-        }
-        return getTopWindowAtCursorUsingCGWindowList(mouseLocation: mouseLocation, excludingProcessID: currentPID)
-    }
-    private static func getTopWindowAtCursorUsingCGWindowList(mouseLocation: NSPoint, excludingProcessID: pid_t? = nil) -> AXUIElement? {
-        let list = CGWindowListCopyWindowInfo([.excludeDesktopElements, .optionOnScreenOnly], kCGNullWindowID) as? [[String: AnyObject]] ?? []
-        for e in list.sorted(by: { ($0[kCGWindowLayer as String] as? Int ?? 0) < ($1[kCGWindowLayer as String] as? Int ?? 0) }) {
-            if let bDict = e[kCGWindowBounds as String] as? [String: CGFloat], let b = CGRect(dictionaryRepresentation: bDict as CFDictionary), b.contains(mouseLocation), let pid = e[kCGWindowOwnerPID as String] as? pid_t {
-                if pid == excludingProcessID { continue }
-                if let nsApp = getNSApplication(from: AXUIElementCreateApplication(pid)) {
-                    if PreferencesManager.isAppOrProcessIgnored(bundleId: nsApp.bundleIdentifier, processName: processName(for: pid)) { continue }
-                }
-                let app = AXUIElementCreateApplication(pid); var val: AnyObject?
-                if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &val) == .success, let wList = val as? [AXUIElement] {
-                    for w in wList {
-                        if let pos = getPosition(window: w), let size = getSize(window: w) {
-                            let winRect = CGRect(origin: pos, size: size)
-                            if winRect.contains(mouseLocation) { return w }
-                        }
-                    }
-                    return wList.first
-                }
+        let hit = screenHitTest(at: mouseLocation)
+        if !hit.coveredByOwnWindow {
+            let sys = AXUIElementCreateSystemWide(); var el: AXUIElement?
+            if AXUIElementCopyElementAtPosition(sys, Float(mouseLocation.x), Float(mouseLocation.y), &el) == .success, let el = el, let w = getWindow(from: el) {
+                var pid: pid_t = 0; AXUIElementGetPid(w, &pid)
+                if pid != NSRunningApplication.current.processIdentifier { return w }
             }
         }
+        guard let top = hit.window else { return nil }
+        return accessibilityWindow(of: top.pid, matching: top.bounds, containing: mouseLocation)
+    }
+
+    /// A window as the window server lists it, in Core Graphics coordinates (origin top-left).
+    struct ScreenWindow: Equatable {
+        let pid: pid_t
+        let bounds: CGRect
+    }
+
+    struct ScreenHit: Equatable {
+        /// The front-most app window under the point, SwiftShift's own windows skipped.
+        let window: ScreenWindow?
+        /// A SwiftShift window (the drawn gesture cursor, Settings) is in front of `window`.
+        /// Accessibility hit-testing would then answer with SwiftShift itself.
+        let coveredByOwnWindow: Bool
+    }
+
+    /// Finds what's under `point` from the window server's on-screen list, which is ordered front to back.
+    /// Only app windows count: layers from normal up to (not including) the Dock. That skips the Dock's
+    /// invisible full-screen window, the menu bar, cursor-level overlays and the desktop.
+    static func screenHitTest(at point: CGPoint) -> ScreenHit {
+        let entries = (CGWindowListCopyWindowInfo([.excludeDesktopElements, .optionOnScreenOnly], kCGNullWindowID) as? [[String: AnyObject]] ?? [])
+            .compactMap { info -> (pid: pid_t, layer: Int, alpha: Double, bounds: CGRect)? in
+                guard let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+                      let bDict = info[kCGWindowBounds as String] as? [String: CGFloat],
+                      let bounds = CGRect(dictionaryRepresentation: bDict as CFDictionary) else { return nil }
+                return (pid, info[kCGWindowLayer as String] as? Int ?? 0, info[kCGWindowAlpha as String] as? Double ?? 1, bounds)
+            }
+        return hitTest(entries, at: point, ownPID: NSRunningApplication.current.processIdentifier)
+    }
+
+    static func hitTest(_ entries: [(pid: pid_t, layer: Int, alpha: Double, bounds: CGRect)], at point: CGPoint, ownPID: pid_t) -> ScreenHit {
+        let appLayers = Int(CGWindowLevelForKey(.normalWindow))..<Int(CGWindowLevelForKey(.dockWindow))
+        var covered = false
+        for e in entries where e.bounds.contains(point) && e.alpha > 0 {
+            if e.pid == ownPID { covered = true; continue }
+            guard appLayers.contains(e.layer) else { continue }
+            return ScreenHit(window: ScreenWindow(pid: e.pid, bounds: e.bounds), coveredByOwnWindow: covered)
+        }
+        return ScreenHit(window: nil, coveredByOwnWindow: covered)
+    }
+
+    /// Whether the pointer is over a window SwiftShift may move: another app's window, not the desktop,
+    /// menu bar or Dock, and not an ignored app.
+    static func isMovableWindow(at point: CGPoint) -> Bool {
+        guard let top = screenHitTest(at: point).window else { return false }
+        return !PreferencesManager.isAppOrProcessIgnored(bundleId: NSRunningApplication(processIdentifier: top.pid)?.bundleIdentifier, processName: processName(for: top.pid))
+    }
+
+    private static func accessibilityWindow(of pid: pid_t, matching bounds: CGRect, containing point: CGPoint) -> AXUIElement? {
+        var val: AnyObject?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &val) == .success,
+              let windows = val as? [AXUIElement] else { return nil }
+        let frames = windows.map { w -> CGRect? in
+            guard let pos = getPosition(window: w), let size = getSize(window: w) else { return nil }
+            return CGRect(origin: pos, size: size)
+        }
+        // Exact frame first: overlapping windows of the same app both contain the point.
+        if let i = frames.firstIndex(where: { $0.map { abs($0.minX - bounds.minX) < 1 && abs($0.minY - bounds.minY) < 1 && abs($0.width - bounds.width) < 1 && abs($0.height - bounds.height) < 1 } ?? false }) {
+            return windows[i]
+        }
+        if let i = frames.firstIndex(where: { $0?.contains(point) ?? false }) { return windows[i] }
         return nil
     }
     private static func getWindow(from element: AXUIElement) -> AXUIElement? {
@@ -153,28 +196,19 @@ class WindowManager {
     /// Bundle + process identity for whatever is under the cursor.
     /// Needed because games like Minecraft Java run as bare `java` with no bundle.
     static func appIdentityAtLocation(_ mouseLocation: NSPoint) -> AppIdentity? {
-        let sys = AXUIElementCreateSystemWide(); var el: AXUIElement?
-        if AXUIElementCopyElementAtPosition(sys, Float(mouseLocation.x), Float(mouseLocation.y), &el) == .success, let el = el {
-            var pid: pid_t = 0
-            if AXUIElementGetPid(el, &pid) == .success, pid != NSRunningApplication.current.processIdentifier {
-                let app = NSRunningApplication(processIdentifier: pid)
-                return AppIdentity(bundleId: app?.bundleIdentifier, processName: processName(for: pid), pid: pid)
+        let hit = screenHitTest(at: mouseLocation)
+        if !hit.coveredByOwnWindow {
+            let sys = AXUIElementCreateSystemWide(); var el: AXUIElement?
+            if AXUIElementCopyElementAtPosition(sys, Float(mouseLocation.x), Float(mouseLocation.y), &el) == .success, let el = el {
+                var pid: pid_t = 0
+                if AXUIElementGetPid(el, &pid) == .success, pid != NSRunningApplication.current.processIdentifier {
+                    let app = NSRunningApplication(processIdentifier: pid)
+                    return AppIdentity(bundleId: app?.bundleIdentifier, processName: processName(for: pid), pid: pid)
+                }
             }
         }
-        let list = CGWindowListCopyWindowInfo([.excludeDesktopElements, .optionOnScreenOnly], kCGNullWindowID) as? [[String: AnyObject]] ?? []
-        for e in list {
-            guard let bDict = e[kCGWindowBounds as String] as? [String: CGFloat],
-                  let b = CGRect(dictionaryRepresentation: bDict as CFDictionary),
-                  b.contains(mouseLocation),
-                  let pid = e[kCGWindowOwnerPID as String] as? pid_t,
-                  pid != NSRunningApplication.current.processIdentifier
-            else { continue }
-            let app = NSRunningApplication(processIdentifier: pid)
-            let bid = app?.bundleIdentifier
-            if let bid = bid, SYSTEM_IGNORED_APP_BUNDLE_ID.contains(bid) { continue }
-            return AppIdentity(bundleId: bid, processName: processName(for: pid), pid: pid)
-        }
-        return nil
+        guard let pid = hit.window?.pid else { return nil }
+        return AppIdentity(bundleId: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, processName: processName(for: pid), pid: pid)
     }
     /// Lowercased executable name, e.g. `java` for Minecraft Java Edition.
     static func processName(for pid: pid_t) -> String? {

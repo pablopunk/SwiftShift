@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		17087D952DD254890006852C /* IgnoredAppsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17087D942DD254890006852C /* IgnoredAppsTabView.swift */; };
+		A1B2C3D42F00000200000001 /* CursorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000200000002 /* CursorManager.swift */; };
 		172E0BD52B32F36300D5CDA7 /* MouseTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 172E0BD42B32F36300D5CDA7 /* MouseTracker.swift */; };
 		172E0BD62B32F36300D5CDA8 /* AXWindowWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 172E0BD72B32F36300D5CDA9 /* AXWindowWriter.swift */; };
 		173C0E832C123CF700654527 /* DrawCircle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 173C0E822C123CF700654527 /* DrawCircle.swift */; };
@@ -31,6 +32,7 @@
 		338FBF5B2C1855AE00D1ECA6 /* ShortcutRecorder in Frameworks */ = {isa = PBXBuildFile; productRef = 338FBF5A2C1855AE00D1ECA6 /* ShortcutRecorder */; };
 		338FBF5D2C1855B200D1ECA6 /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 338FBF5C2C1855B200D1ECA6 /* LaunchAtLogin */; };
 		338FBF5F2C1855B400D1ECA6 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 338FBF5E2C1855B400D1ECA6 /* Sparkle */; };
+		A1B2C3D42F00000200000003 /* CursorManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000200000004 /* CursorManagerTests.swift */; };
 		6FA028238EDB1C81BAE30648 /* KeyboardShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF311F2632748B7B9EAF0B5E /* KeyboardShortcutTests.swift */; };
 		8AF06071C16FF49D8ABEB1B0 /* PreferencesManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39C8392320D65A939A324CA3 /* PreferencesManagerTests.swift */; };
 		E236331E2B44669200C0E61F /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = E236331D2B44669200C0E61F /* Preferences.swift */; };
@@ -56,6 +58,7 @@
 /* Begin PBXFileReference section */
 		1500434D466F0EB81368D3B9 /* PermissionsManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PermissionsManager.swift; path = "Swift Shift/src/Manager/PermissionsManager.swift"; sourceTree = "<group>"; };
 		17087D942DD254890006852C /* IgnoredAppsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IgnoredAppsTabView.swift; sourceTree = "<group>"; };
+		A1B2C3D42F00000200000002 /* CursorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorManager.swift; sourceTree = "<group>"; };
 		172E0BD42B32F36300D5CDA7 /* MouseTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MouseTracker.swift; sourceTree = "<group>"; };
 		172E0BD72B32F36300D5CDA9 /* AXWindowWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowWriter.swift; sourceTree = "<group>"; };
 		173C0E822C123CF700654527 /* DrawCircle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawCircle.swift; sourceTree = "<group>"; };
@@ -87,6 +90,7 @@
 		8D0097B12CEF5A7D405EA84C /* Preferences.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Preferences.swift; path = "Swift Shift/src/Manager/Preferences.swift"; sourceTree = "<group>"; };
 		B4FAEC4EF8BA9AFD9FABBA1F /* SwiftShiftTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftShiftTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C9075C2AB4A5BD52358038BF /* WindowManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WindowManager.swift; path = "Swift Shift/src/Manager/WindowManager.swift"; sourceTree = "<group>"; };
+		A1B2C3D42F00000200000004 /* CursorManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CursorManagerTests.swift; path = SwiftShiftTests/CursorManagerTests.swift; sourceTree = SOURCE_ROOT; };
 		DF311F2632748B7B9EAF0B5E /* KeyboardShortcutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = KeyboardShortcutTests.swift; path = SwiftShiftTests/KeyboardShortcutTests.swift; sourceTree = SOURCE_ROOT; };
 		E236331D2B44669200C0E61F /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		E236331F2B4466F800C0E61F /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
@@ -147,6 +151,7 @@
 				E2CABBA72B44D69B00D66D43 /* UpdatesManager.swift */,
 				A1B2C3D42F00000100000002 /* GlobalToggleManager.swift */,
 				E2D8CFB82B3C3B9B00EBB047 /* PermissionsManager.swift */,
+				A1B2C3D42F00000200000002 /* CursorManager.swift */,
 				172E0BD42B32F36300D5CDA7 /* MouseTracker.swift */,
 				172E0BD72B32F36300D5CDA9 /* AXWindowWriter.swift */,
 				174652CD2B33345200241CE6 /* WindowManager.swift */,
@@ -187,6 +192,7 @@
 				C9075C2AB4A5BD52358038BF /* WindowManager.swift */,
 				1500434D466F0EB81368D3B9 /* PermissionsManager.swift */,
 				38E53EACF577219DA37EB8D0 /* Constants.swift */,
+				A1B2C3D42F00000200000004 /* CursorManagerTests.swift */,
 				DF311F2632748B7B9EAF0B5E /* KeyboardShortcutTests.swift */,
 				5EFB661166B07FADAC97D611 /* WindowManagerTests.swift */,
 				39C8392320D65A939A324CA3 /* PreferencesManagerTests.swift */,
@@ -375,6 +381,7 @@
 				177FB2512B32160B00B11BA3 /* AppDelegate.swift in Sources */,
 				E23633202B4466F800C0E61F /* PreferencesView.swift in Sources */,
 				177FB24C2B31FF1E00B11BA3 /* ShortcutView.swift in Sources */,
+				A1B2C3D42F00000200000001 /* CursorManager.swift in Sources */,
 				172E0BD52B32F36300D5CDA7 /* MouseTracker.swift in Sources */,
 				172E0BD62B32F36300D5CDA8 /* AXWindowWriter.swift in Sources */,
 				1781A5E42B31EE4A00F27910 /* AppView.swift in Sources */,
@@ -399,6 +406,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D42F00000200000003 /* CursorManagerTests.swift in Sources */,
 				6FA028238EDB1C81BAE30648 /* KeyboardShortcutTests.swift in Sources */,
 				261AF3357AC7FA793AFC77B8 /* WindowManagerTests.swift in Sources */,
 				8AF06071C16FF49D8ABEB1B0 /* PreferencesManagerTests.swift in Sources */,
