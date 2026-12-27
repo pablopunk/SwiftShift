@@ -16,7 +16,10 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Pushes to main use our own Mac, as GitHub is often out of them. Never pull requests: anyone
+    # can open one.
+    # The tests below launch the app, so they stay on GitHub's.
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'own-mac' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
