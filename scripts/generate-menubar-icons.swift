@@ -2,11 +2,13 @@
 // Generates the menu bar template icons (vector PDFs) from the SVG geometry in
 // assets/menubar/*.svg. Run from the repo root:
 //   swift scripts/generate-menubar-icons.swift
-// Geometry is the 48×48 SVG viewBox scaled uniformly to an 18×18 pt canvas.
+// Geometry is the 48×48 SVG viewBox, minus a `crop` margin on each side, scaled uniformly
+// to an 18×18 pt canvas: the square ends up ~16 pt, like other menu bar app icons.
 import CoreGraphics
 import Foundation
 
 let viewBox: CGFloat = 48
+let crop: CGFloat = 3
 let pointSize: CGFloat = 18
 let strokeWidth: CGFloat = 3
 let assets = "Nudge/Assets.xcassets"
@@ -45,10 +47,11 @@ func writePDF(_ path: CGPath, to file: String) {
   let url = URL(fileURLWithPath: file) as CFURL
   guard let ctx = CGContext(url, mediaBox: &box, nil) else { fatalError("cannot create \(file)") }
   ctx.beginPDFPage(nil)
-  // Flip SVG's y-down space into PDF's y-up space and scale 48 → 18.
-  let s = pointSize / viewBox
+  // Flip SVG's y-down space into PDF's y-up space and scale the cropped 42 → 18.
+  let s = pointSize / (viewBox - 2 * crop)
   ctx.translateBy(x: 0, y: pointSize)
   ctx.scaleBy(x: s, y: -s)
+  ctx.translateBy(x: -crop, y: -crop)
   ctx.setFillColor(CGColor(gray: 0, alpha: 1))
   ctx.addPath(path)
   ctx.fillPath(using: .winding)

@@ -7,7 +7,7 @@ struct NudgeApp: App {
   @AppStorage("showMenuBarIcon") var showMenuBarIcon = true
   @AppStorage(PreferenceKey.nudgeEnabled.rawValue) var nudgeEnabled = true
 
-  @AppStorage(PreferenceKey.outlinedMenuBarIcon.rawValue) var outlinedMenuBarIcon = false
+  @AppStorage(PreferenceKey.outlinedMenuBarIcon.rawValue) var outlinedMenuBarIcon = true
 
   // Vector template images (PDF): adapt to light/dark menu bars, crisp at any scale.
   private static let negativeIcon = templateIcon(named: "MenuBarIcon")

@@ -33,7 +33,7 @@ struct PreferenceToggle: View {
 
 struct PreferencesView: View {
   @AppStorage(PreferenceKey.showMenuBarIcon.rawValue) private var showMenuBarIcon = true
-  @AppStorage(PreferenceKey.outlinedMenuBarIcon.rawValue) private var outlinedMenuBarIcon = false
+  @AppStorage(PreferenceKey.outlinedMenuBarIcon.rawValue) private var outlinedMenuBarIcon = true
   @AppStorage(PreferenceKey.focusOnApp.rawValue) private var focusOnApp = true
   @AppStorage(PreferenceKey.useQuadrants.rawValue) private var useQuadrants = false
   @AppStorage(PreferenceKey.snapToWindows.rawValue) private var snapToWindows = true
