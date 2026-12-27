@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "1781A5DD2B31EE4900F27910"
-               BuildableName = "Swift Shift.app"
+               BuildableName = "Nudge.app"
                BlueprintName = "Swift Shift"
                ReferencedContainer = "container:Swift Shift.xcodeproj">
             </BuildableReference>
@@ -71,7 +71,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "1781A5DD2B31EE4900F27910"
-            BuildableName = "Swift Shift.app"
+            BuildableName = "Nudge.app"
             BlueprintName = "Swift Shift"
             ReferencedContainer = "container:Swift Shift.xcodeproj">
          </BuildableReference>
@@ -88,7 +88,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "1781A5DD2B31EE4900F27910"
-            BuildableName = "Swift Shift.app"
+            BuildableName = "Nudge.app"
             BlueprintName = "Swift Shift"
             ReferencedContainer = "container:Swift Shift.xcodeproj">
          </BuildableReference>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <mask id="cutout">
+    <rect width="48" height="48" fill="white"/>
+    <path d="M15 25V15h10" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </mask>
+  <rect x="5.5" y="5.5" width="37" height="37" rx="8.5" fill="currentColor" mask="url(#cutout)"/>
+</svg>

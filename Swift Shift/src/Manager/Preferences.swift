@@ -13,6 +13,7 @@ enum PreferenceKey: String {
     case didMigrateDefaultIgnoredApps = "didMigrateDefaultIgnoredApps"
     case didMigrateDefaultIgnoredProcesses = "didMigrateDefaultIgnoredProcesses"
     case swiftShiftEnabled = "swiftShiftEnabled"
+    case outlinedMenuBarIcon = "outlinedMenuBarIcon"
 }
 
 class PreferencesManager {

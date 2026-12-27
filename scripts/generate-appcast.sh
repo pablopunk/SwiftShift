@@ -3,7 +3,7 @@
 export_folder=$1
 # remove trailing slash
 export_folder=${export_folder%/}
-app_name="Swift Shift"
+app_name="Nudge"
 app_name_no_space="SwiftShift"
 
 if [[ -z "$export_folder" ]]; then

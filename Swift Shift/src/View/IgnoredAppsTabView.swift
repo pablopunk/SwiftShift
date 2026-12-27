@@ -13,7 +13,7 @@ struct IgnoredAppsTabView: View {
       // Header
       VStack(alignment: .leading, spacing: 4) {
         SectionHeader(title: "Ignored Apps", icon: "eye.slash")
-        Text("These apps won't respond to Swift Shift shortcuts. Games are ignored by default.")
+        Text("These apps won't respond to Nudge shortcuts. Games are ignored by default.")
           .font(.system(size: 11))
           .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(.tertiary)

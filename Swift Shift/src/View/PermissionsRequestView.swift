@@ -10,7 +10,7 @@ struct PermissionRequestView: View {
           .font(.system(size: 13, weight: .semibold))
       }
 
-      Text("Swift Shift needs Accessibility access to manage windows.")
+      Text("Nudge needs Accessibility access to manage windows.")
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)

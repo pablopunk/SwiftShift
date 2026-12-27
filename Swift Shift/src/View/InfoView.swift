@@ -27,7 +27,7 @@ struct InfoView: View {
 
         VStack(alignment: .leading, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text("Swift Shift")
+            Text("Nudge")
               .font(.system(size: 16, weight: .semibold))
             if let version {
               Text("v\(version)")

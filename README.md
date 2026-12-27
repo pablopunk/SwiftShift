@@ -1,4 +1,4 @@
-# [SwiftShift.app](https://swiftshift.app) [![Github all releases](https://img.shields.io/github/downloads/pablopunk/swiftshift/total.svg)](https://GitHub.com/pablopunk/swiftshift/releases/)
+# Nudge ([swiftshift.app](https://swiftshift.app)) [![Github all releases](https://img.shields.io/github/downloads/pablopunk/swiftshift/total.svg)](https://GitHub.com/pablopunk/swiftshift/releases/)
 
 <p align="center">
   <img width="250" height="250" alt="icon" src="https://github.com/user-attachments/assets/8ad784bb-4b03-4598-8215-5e1bb2c8efc9" />
@@ -55,9 +55,17 @@ bun install
 bun run dev
 ```
 
+### Menu bar icon
+
+The menu bar icons are vector template PDFs generated from `assets/menubar/*.svg`. After changing the geometry, regenerate them:
+
+```bash
+swift scripts/generate-menubar-icons.swift
+```
+
 ### Accessibility permissions running locally
 
-Local Debug builds use a separate app identity (`Swift Shift Dev` / `com.pablopunk.Swift-Shift.dev`), so they can coexist with the released app without reusing the same Accessibility permission entry.
+Local Debug builds use a separate app identity (`Nudge Dev` / `com.pablopunk.Swift-Shift.dev`), so they can coexist with the released app without reusing the same Accessibility permission entry.
 
 I'm open to PRs and requests. If you are looking for something to do, take a look at the issues marked as [`help wanted`](https://github.com/pablopunk/SwiftShift/issues?q=is:issue+is:open+label:%22help+wanted%22).
 

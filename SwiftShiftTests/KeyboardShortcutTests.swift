@@ -1,5 +1,5 @@
 import XCTest
-@testable import Swift_Shift_Dev
+@testable import Nudge_Dev
 
 final class KeyboardShortcutTests: XCTestCase {
 

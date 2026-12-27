@@ -33,6 +33,7 @@ struct PreferenceToggle: View {
 
 struct PreferencesView: View {
   @AppStorage(PreferenceKey.showMenuBarIcon.rawValue) private var showMenuBarIcon = true
+  @AppStorage(PreferenceKey.outlinedMenuBarIcon.rawValue) private var outlinedMenuBarIcon = false
   @AppStorage(PreferenceKey.focusOnApp.rawValue) private var focusOnApp = true
   @AppStorage(PreferenceKey.useQuadrants.rawValue) private var useQuadrants = false
   @AppStorage(PreferenceKey.snapToWindows.rawValue) private var snapToWindows = true
@@ -59,6 +60,13 @@ struct PreferencesView: View {
         title: "Show menu bar icon",
         subtitle: "Reopen app to re-enable",
         icon: "menubar.rectangle"
+      )
+
+      PreferenceToggle(
+        isOn: $outlinedMenuBarIcon,
+        title: "Outlined menu bar icon",
+        subtitle: "Use the outline instead of the filled icon",
+        icon: "square.dashed"
       )
 
       PreferenceToggle(

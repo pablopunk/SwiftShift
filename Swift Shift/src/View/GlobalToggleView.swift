@@ -15,9 +15,9 @@ struct GlobalToggleView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Swift Shift")
+        .accessibilityLabel("Nudge")
         .accessibilityValue(isEnabled ? "On" : "Off")
-        .help(isEnabled ? "Turn Swift Shift off" : "Turn Swift Shift on")
+        .help(isEnabled ? "Turn Nudge off" : "Turn Nudge on")
 
         Text("Global Toggle")
           .font(.system(size: 12, weight: .semibold))
