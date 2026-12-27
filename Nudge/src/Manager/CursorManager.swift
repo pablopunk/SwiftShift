@@ -86,6 +86,9 @@ final class CursorManager {
   /// Re-hides allowed per hidden period. Normal reappearances are rare; this only stops a runaway
   /// (about half a second of hides that don't take) from piling up hides that might never be undone.
   private static let maxExtraHides = 64
+  /// How long a freshly shown overlay gets before its occlusion state counts: it reads "not visible"
+  /// for about 20 ms after `orderFrontRegardless`.
+  private static let overlaySettleTime: CFTimeInterval = 0.15
   private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Nudge", category: "cursor")
 
   private var observer = GestureObserverState()
@@ -98,6 +101,7 @@ final class CursorManager {
   private var lastCheckedLocation = CGPoint(x: -1, y: -1)
   private var systemCursorHidden = false
   private var extraHides = 0
+  private var overlayShownAt: CFTimeInterval = 0
   private lazy var overlay = CursorOverlayWindow()
   private var enabledObserver: Any?
   private var systemObservers: [Any] = []
@@ -170,6 +174,21 @@ final class CursorManager {
     guard currentState != .idle else { return }
     overlay.follow(NSEvent.mouseLocation)
     keepSystemCursorHidden()
+  }
+
+  /// The real cursor may only stay hidden while the drawn one is actually on screen. If the overlay
+  /// was ordered out or is covered (another window above cursor level, the display asleep), show the
+  /// real cursor instead: two cursors are better than none.
+  private func syncSystemCursorWithOverlay() {
+    guard currentState != .idle else { return }
+    if !overlay.isVisible { overlay.orderFrontRegardless() }
+    let settling = CACurrentMediaTime() - overlayShownAt < Self.overlaySettleTime
+    if overlay.isVisible && (settling || overlay.occlusionState.contains(.visible)) {
+      hideSystemCursor()
+    } else {
+      if systemCursorHidden { Self.log.info("Gesture cursor overlay not on screen; showing the system cursor") }
+      showSystemCursor()
+    }
   }
 
   func reset() {
@@ -263,6 +282,7 @@ final class CursorManager {
       ? Self.resolve(observer: observer.cursorState, tracking: trackingState)
       : .idle
     guard state != currentState else { reassert(); return }
+    let wasIdle = currentState == .idle
     currentState = state
     if state == .idle {
       overlay.orderOut(nil)
@@ -272,7 +292,8 @@ final class CursorManager {
     // Hiding the cursor from a background app needs the same private connection property.
     guard backgroundCursorEnabled else { return }
     overlay.show(cursor(for: state), at: NSEvent.mouseLocation)
-    hideSystemCursor()
+    if wasIdle { overlayShownAt = CACurrentMediaTime() }
+    syncSystemCursorWithOverlay()
   }
 
   /// Global while Nudge's connection holds it: other apps can't unhide it, and the
@@ -327,6 +348,7 @@ final class CursorManager {
     reassert()
     ticks &+= 1
     guard ticks % Self.windowCheckEveryTicks == 0 else { return }
+    syncSystemCursorWithOverlay()
     if resyncWithHardware() { return }
     let before = observer.cursorState
     checkPointer()

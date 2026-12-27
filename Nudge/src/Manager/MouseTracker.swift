@@ -50,13 +50,15 @@ class MouseTracker {
     }
     func stopTracking(for action: MouseAction) {
         guard currentAction == action else { return }
+        // Give the real cursor back first: the AX cleanup below can block the main thread on a slow
+        // app (up to the AX timeout per call), and the drawn cursor can't follow the pointer meanwhile.
+        CursorManager.shared.endTracking()
         // Apply the final pending move/resize while Enhanced UI is still disabled (fast path),
         // then restore the attribute, then run the remaining cleanup.
         flushQueuedExternalMouseUpdate(); flushPendingMouseUpdate()
         AXWindowWriter.shared.endGesture()
         restoreEnhancedUIForTrackedApp()
         invalidateTrackingTimer(); removeMouseEventMonitor(); resetTrackingVariables(); clearQueuedExternalMouseUpdate(); isTracking = false
-        CursorManager.shared.endTracking()
     }
     private func showTrackingCursor() {
         CursorManager.shared.beginTracking(currentAction, quadrant: shouldUseQuadrants ? quadrant : nil)
