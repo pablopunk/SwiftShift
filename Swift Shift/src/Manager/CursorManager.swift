@@ -53,20 +53,29 @@ struct GestureObserverState: Equatable {
 /// Shows stock macOS cursors during window gestures:
 /// open hand while the native drag prefix is held, closed hand while dragging,
 /// and the frame-resize cursor while SwiftShift resizes.
+///
+/// The app under the pointer keeps setting its own cursor on every mouse move, so setting
+/// ours with `NSCursor.set()` flickers. Instead the real cursor is hidden and the gesture
+/// cursor is drawn in a click-through window that follows the pointer. Overriding the
+/// system cursors (as Mousecape does) doesn't work: macOS ignores it for the arrow and I-beam.
 final class CursorManager {
   static let shared = CursorManager()
 
   /// macOS's built-in "drag any window with ⌃⌘ + click" gesture (`defaults write -g NSWindowShouldDragOnGesture -bool true`).
   static let nativeDragPrefix: NSEvent.ModifierFlags = [.control, .command]
   private static let nativeDragDefaultsKey = "NSWindowShouldDragOnGesture"
-  private static let reassertInterval: TimeInterval = 0.05
+  /// Fallback position refresh while a gesture is active, in case no mouse event arrives
+  /// (e.g. during the native window drag).
+  private static let followInterval: TimeInterval = 1.0 / 120.0
 
   private var observer = GestureObserverState()
   private var trackingState: CursorState?
   private(set) var currentState: CursorState = .idle
   private var baseMonitors: [Any] = []
   private var activeMonitors: [Any] = []
-  private var reassertTimer: Timer?
+  private var followTimer: Timer?
+  private var systemCursorHidden = false
+  private lazy var overlay = CursorOverlayWindow()
   private var enabledObserver: Any?
   private lazy var backgroundCursorEnabled: Bool = {
     let cid = _CGSDefaultConnection()
@@ -124,10 +133,10 @@ final class CursorManager {
     apply()
   }
 
-  /// Re-applies the cursor: the app under the pointer resets it on its own mouse/cursor-rect updates.
+  /// Keeps the drawn cursor under the pointer.
   func reassert() {
     guard currentState != .idle else { return }
-    cursor(for: currentState).set()
+    overlay.follow(NSEvent.mouseLocation)
   }
 
   func reset() {
@@ -199,12 +208,28 @@ final class CursorManager {
     currentState = state
     if state == .idle {
       stopReasserting()
-      NSCursor.arrow.set()
+      overlay.orderOut(nil)
+      showSystemCursor()
       return
     }
+    // Hiding the cursor from a background app needs the same private connection property.
     guard backgroundCursorEnabled else { return }
-    cursor(for: state).set()
+    overlay.show(cursor(for: state), at: NSEvent.mouseLocation)
+    hideSystemCursor()
     if wasIdle { startReasserting() }
+  }
+
+  /// Global while SwiftShift's connection holds it: other apps can't unhide it, and the
+  /// window server shows it again if SwiftShift quits or crashes.
+  private func hideSystemCursor() {
+    guard !systemCursorHidden else { return }
+    systemCursorHidden = CGDisplayHideCursor(CGMainDisplayID()) == .success
+  }
+
+  private func showSystemCursor() {
+    guard systemCursorHidden else { return }
+    CGDisplayShowCursor(CGMainDisplayID())
+    systemCursorHidden = false
   }
 
   private func startReasserting() {
@@ -215,14 +240,16 @@ final class CursorManager {
     if let m = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.reassert(); return e }) {
       activeMonitors.append(m)
     }
-    reassertTimer = Timer.scheduledTimer(withTimeInterval: Self.reassertInterval, repeats: true) { [weak self] _ in self?.reassert() }
+    let timer = Timer(timeInterval: Self.followInterval, repeats: true) { [weak self] _ in self?.reassert() }
+    RunLoop.main.add(timer, forMode: .common)
+    followTimer = timer
   }
 
   private func stopReasserting() {
     activeMonitors.forEach(NSEvent.removeMonitor)
     activeMonitors = []
-    reassertTimer?.invalidate()
-    reassertTimer = nil
+    followTimer?.invalidate()
+    followTimer = nil
   }
 
   private func cursor(for state: CursorState) -> NSCursor {
@@ -244,5 +271,54 @@ final class CursorManager {
       return cursor
     }
     return .crosshair
+  }
+}
+
+/// Borderless, click-through window at cursor level that draws the gesture cursor.
+final class CursorOverlayWindow: NSPanel {
+  private let imageView = NSImageView()
+  private var hotSpot = NSPoint.zero
+
+  init() {
+    super.init(contentRect: NSRect(x: 0, y: 0, width: 32, height: 32), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+    isOpaque = false
+    backgroundColor = .clear
+    hasShadow = false
+    ignoresMouseEvents = true
+    hidesOnDeactivate = false
+    isReleasedWhenClosed = false
+    animationBehavior = .none
+    level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.cursorWindow)))
+    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    imageView.imageScaling = .scaleProportionallyUpOrDown
+    contentView = imageView
+  }
+
+  override var canBecomeKey: Bool { false }
+  override var canBecomeMain: Bool { false }
+
+  func show(_ cursor: NSCursor, at location: NSPoint) {
+    let scale = Self.cursorScale
+    let size = NSSize(width: cursor.image.size.width * scale, height: cursor.image.size.height * scale)
+    imageView.image = cursor.image
+    hotSpot = NSPoint(x: cursor.hotSpot.x * scale, y: cursor.hotSpot.y * scale)
+    setContentSize(size)
+    follow(location)
+    orderFrontRegardless()
+  }
+
+  /// `location` is in AppKit screen coordinates; the hot spot is measured from the image's top-left.
+  func follow(_ location: NSPoint) {
+    setFrameOrigin(Self.origin(for: location, hotSpot: hotSpot, size: frame.size))
+  }
+
+  static func origin(for location: NSPoint, hotSpot: NSPoint, size: NSSize) -> NSPoint {
+    NSPoint(x: (location.x - hotSpot.x).rounded(), y: (location.y - (size.height - hotSpot.y)).rounded())
+  }
+
+  /// The Accessibility "Pointer size" setting (1 = default).
+  private static var cursorScale: CGFloat {
+    let value = UserDefaults(suiteName: "com.apple.universalaccess")?.double(forKey: "mouseDriverCursorSize") ?? 0
+    return value >= 1 ? CGFloat(value) : 1
   }
 }

@@ -60,4 +60,10 @@ final class CursorManagerTests: XCTestCase {
         XCTAssertEqual(CursorManager.frameResizePosition(for: .left), .left)
         XCTAssertEqual(CursorManager.frameResizePosition(for: .bottom), .bottom)
     }
+
+    func testOverlayPutsHotSpotUnderPointer() {
+        // 32x32 image, hot spot 15,16 from the top-left; pointer at (100, 200) in AppKit coordinates.
+        let origin = CursorOverlayWindow.origin(for: NSPoint(x: 100, y: 200), hotSpot: NSPoint(x: 15, y: 16), size: NSSize(width: 32, height: 32))
+        XCTAssertEqual(origin, NSPoint(x: 85, y: 184))
+    }
 }
