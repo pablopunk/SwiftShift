@@ -13,7 +13,7 @@ assignees: ''
 
 ### Setup
 
-<!-- Show us how you set up Swift Shift so it's easier to debug -->
+<!-- Show us how you set up Nudge so it's easier to debug -->
 
 #### macOS version
 
@@ -22,7 +22,7 @@ assignees: ''
 
 #### Settings
 
-<!-- Tick all the boxes to match your Swift Shift setup -->
+<!-- Tick all the boxes to match your Nudge setup -->
 
 - [ ] Launch at login
 - [ ] Show menubar icon

@@ -32,9 +32,9 @@ jobs:
       - name: Build and run tests
         run: |
           xcodebuild test \
-            -project "Swift Shift.xcodeproj" \
-            -scheme "Swift Shift" \
+            -project "Nudge.xcodeproj" \
+            -scheme "Nudge" \
             -destination "platform=macOS" \
-            -only-testing:SwiftShiftTests \
+            -only-testing:NudgeTests \
             -enableCodeCoverage NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO

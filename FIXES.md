@@ -1,7 +1,7 @@
 # Fixes for Issue #167 — System-wide input degradation
 
 ## Problem
-SwiftShift's mouse-click shortcuts (Command+click for Move, Command+right-click for Resize) use a CGEventTap to intercept mouse events. macOS silently disables event taps on sleep/wake, display changes, session lock, and slow callbacks — but SwiftShift had no recovery mechanism. A dead tap causes system-wide input lag because CGEventTaps are synchronous (WindowServer pauses all input until the callback returns).
+Nudge's mouse-click shortcuts (Command+click for Move, Command+right-click for Resize) use a CGEventTap to intercept mouse events. macOS silently disables event taps on sleep/wake, display changes, session lock, and slow callbacks — but Nudge had no recovery mechanism. A dead tap causes system-wide input lag because CGEventTaps are synchronous (WindowServer pauses all input until the callback returns).
 
 ## Fixes applied
 
@@ -19,7 +19,7 @@ SwiftShift's mouse-click shortcuts (Command+click for Move, Command+right-click 
 - Prevents silent tap death from slow callbacks
 
 ### 3. ShortcutsManager: System event recovery
-**File:** `Swift Shift/src/Manager/ShortcutsManager.swift`
+**File:** `Nudge/src/Manager/ShortcutsManager.swift`
 
 Added observers for three system events that kill taps:
 - `NSWorkspace.didWakeNotification` — sleep/wake
@@ -33,7 +33,7 @@ Added observers for three system events that kill taps:
 4. Force-rebuilds mouse chord subscriptions via `MouseChordActionManager.shared.forceRebuild()`
 
 ### 4. MouseChordActionManager: forceRebuild()
-**File:** `Swift Shift/src/Manager/ShortcutsManager.swift`
+**File:** `Nudge/src/Manager/ShortcutsManager.swift`
 
 Added `forceRebuild()` which properly resets the internal `isSubscribed` flag before
 re-subscribing. This fixes a state corruption issue where `cancelAll()` could leave
@@ -45,7 +45,7 @@ actually re-creating the CGEventSupervisor subscriber.
 preventing stale modifier-key state from blocking future shortcut activations.
 
 ### 5. MouseChordActionManager: Periodic tap health check
-**File:** `Swift Shift/src/Manager/ShortcutsManager.swift`
+**File:** `Nudge/src/Manager/ShortcutsManager.swift`
 
 Added a 60-second repeating timer that calls `forceRebuild()` when subscribed.
 This catches tap death from Secure Input (password prompts, sudo) and any other
@@ -53,7 +53,7 @@ no-notification tap-killing scenarios by fully tearing down and rebuilding the
 subscription.
 
 ### 6. CGEventSupervisor vendored into project
-**Files:** `Swift Shift/packages/CGEventSupervisor/`
+**Files:** `Nudge/packages/CGEventSupervisor/`
 
 The CGEventSupervisor dependency (previously `stephancasas/CGEventSupervisor`)
 is now a local package. This allows us to ship the teardown and callback fixes

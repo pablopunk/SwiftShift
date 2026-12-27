@@ -9,7 +9,7 @@ import Foundation
 let viewBox: CGFloat = 48
 let pointSize: CGFloat = 18
 let strokeWidth: CGFloat = 3
-let assets = "Swift Shift/Assets.xcassets"
+let assets = "Nudge/Assets.xcassets"
 
 // Chevron "M15 25V15h10" (SVG coordinates, y down).
 let chevron: CGPath = {

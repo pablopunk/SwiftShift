@@ -2,9 +2,5 @@
 xcuserdata
 project.xcworkspace
 build/
-
-# Website
-www/node_modules/
-www/dist/
-www/.astro/
-Swift Shift/packages/CGEventSupervisor/.build/
+.build/
+Nudge/packages/CGEventSupervisor/.build/

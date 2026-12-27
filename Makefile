@@ -1,7 +1,7 @@
-.PHONY: build test open-app run appcast generate-keys release
+.PHONY: build test open-app run
 
 build:
-	xcodebuild -scheme "Swift Shift" build SYMROOT=$(PWD)/build \
+	xcodebuild -scheme "Nudge" build SYMROOT=$(PWD)/build \
 		CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
 
 run-app:
@@ -9,26 +9,11 @@ run-app:
 
 test:
 	xcodebuild test \
-		-project "Swift Shift.xcodeproj" \
-		-scheme "Swift Shift" \
+		-project "Nudge.xcodeproj" \
+		-scheme "Nudge" \
 		-destination "platform=macOS" \
-		-only-testing:SwiftShiftTests \
+		-only-testing:NudgeTests \
 		-enableCodeCoverage NO \
 		CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
 
 run: build run-app
-
-appcast:
-	@$(eval ARGS := $(filter-out $@,$(MAKECMDGOALS)))
-	./scripts/generate-appcast.sh $(ARGS)
-
-generate-keys:
-	@$(eval ARGS := $(filter-out $@,$(MAKECMDGOALS)))
-	./scripts/generate-keys.sh $(ARGS)
-
-release:
-	./scripts/release.sh $(VERSION)
-
-%:
-	@:
-
